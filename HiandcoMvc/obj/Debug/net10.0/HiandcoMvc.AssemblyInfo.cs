@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HiandcoMvc")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5ac5f0f431241a32d00c9bc62a6e9af415a756df")]
 [assembly: System.Reflection.AssemblyProductAttribute("HiandcoMvc")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HiandcoMvc")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

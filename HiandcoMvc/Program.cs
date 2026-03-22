@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using HiandcoMvc.Services.BrandOperations;
+using HiandcoMvc.Services.Security;
+using HiandcoMvc.Services.Ticimax;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 builder.Services.AddScoped<RequestAuditFilter>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+
+// Brand operations / Ticimax
+builder.Services.Configure<TicimaxOptions>(
+    builder.Configuration.GetSection(TicimaxOptions.SectionName));
+builder.Services.AddScoped<ITicimaxProvisioningGateway, TicimaxProvisioningGateway>();
+builder.Services.AddSingleton<ITemporaryPasswordGenerator, TemporaryPasswordGenerator>();
+builder.Services.AddScoped<IBrandProvisioningService, BrandProvisioningService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -75,6 +85,7 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.AddService<RequestAuditFilter>();
 });
 
+
 var app = builder.Build();
 
 await EnsureDatabaseAndSeedAdminAsync(app.Services);
@@ -108,6 +119,8 @@ static async Task EnsureDatabaseAndSeedAdminAsync(IServiceProvider services)
     await dbContext.Database.EnsureCreatedAsync();
     await EnsureUsersRoleColumnExistsAsync(dbContext);
     await EnsureAuditLogsColumnsAsync(dbContext);
+    await EnsurePermissionTablesAndSeedAsync(dbContext);
+    await EnsureSupplierOnboardingRecordsTableAsync(dbContext);
 
     await dbContext.Database.ExecuteSqlRawAsync(
         "UPDATE \"Users\" SET \"Role\" = {0} WHERE lower(\"UserName\") = 'admin'",
@@ -191,6 +204,117 @@ static async Task EnsureAuditLogsColumnsAsync(AppDbContext dbContext)
 
     await dbContext.Database.ExecuteSqlRawAsync(
         "CREATE INDEX IF NOT EXISTS \"IX_AuditLogs_EventType\" ON \"AuditLogs\" (\"EventType\");");
+}
+
+static async Task EnsurePermissionTablesAndSeedAsync(AppDbContext dbContext)
+{
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE TABLE IF NOT EXISTS "Permissions" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_Permissions" PRIMARY KEY AUTOINCREMENT,
+            "Key" TEXT NOT NULL,
+            "Name" TEXT NOT NULL,
+            "Description" TEXT NULL,
+            "CreatedAtUtc" TEXT NOT NULL
+        );
+        """);
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Permissions_Key\" ON \"Permissions\" (\"Key\");");
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE TABLE IF NOT EXISTS "RolePermissions" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_RolePermissions" PRIMARY KEY AUTOINCREMENT,
+            "Role" TEXT NOT NULL,
+            "PermissionId" INTEGER NOT NULL,
+            CONSTRAINT "FK_RolePermissions_Permissions_PermissionId" FOREIGN KEY ("PermissionId") REFERENCES "Permissions" ("Id") ON DELETE CASCADE
+        );
+        """);
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_RolePermissions_Role\" ON \"RolePermissions\" (\"Role\");");
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_RolePermissions_Role_PermissionId\" ON \"RolePermissions\" (\"Role\", \"PermissionId\");");
+
+    var basePermissions = new[]
+    {
+        new { Key = "AUDIT.VIEW", Name = "Audit log görüntüleme", Description = "Sistem log kayıtlarını görüntüleyebilir." },
+        new { Key = "USERS.MANAGE", Name = "Kullanıcı yönetimi", Description = "Kullanıcı rolleri üzerinde değişiklik yapabilir." },
+        new { Key = "PERMISSIONS.MANAGE", Name = "Yetki yönetimi", Description = "Yetki tanımı ve role-yetki ataması düzenleyebilir." }
+    };
+
+    foreach (var permission in basePermissions)
+    {
+        var exists = await dbContext.Permissions.AnyAsync(x => x.Key == permission.Key);
+        if (!exists)
+        {
+            dbContext.Permissions.Add(new Permission
+            {
+                Key = permission.Key,
+                Name = permission.Name,
+                Description = permission.Description,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
+    }
+
+    await dbContext.SaveChangesAsync();
+
+    var allPermissionIds = await dbContext.Permissions.Select(x => x.Id).ToListAsync();
+    var adminAssignedPermissionIds = await dbContext.RolePermissions
+        .Where(x => x.Role == AppRoles.Admin)
+        .Select(x => x.PermissionId)
+        .ToListAsync();
+
+    var missingAdminPermissionIds = allPermissionIds.Except(adminAssignedPermissionIds).ToList();
+    foreach (var permissionId in missingAdminPermissionIds)
+    {
+        dbContext.RolePermissions.Add(new RolePermission
+        {
+            Role = AppRoles.Admin,
+            PermissionId = permissionId
+        });
+    }
+
+    await dbContext.SaveChangesAsync();
+}
+
+static async Task EnsureSupplierOnboardingRecordsTableAsync(AppDbContext dbContext)
+{
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE TABLE IF NOT EXISTS "SupplierOnboardingRecords" (
+            "Id"                INTEGER NOT NULL CONSTRAINT "PK_SupplierOnboardingRecords" PRIMARY KEY AUTOINCREMENT,
+            "BrandName"         TEXT NOT NULL,
+            "ContactEmail"      TEXT NOT NULL,
+            "ContactFirstName"  TEXT NOT NULL,
+            "ContactLastName"   TEXT NOT NULL,
+            "TicimaxBrandId"    INTEGER NULL,
+            "TicimaxSupplierId" INTEGER NULL,
+            "LocalUserId"       INTEGER NULL,
+            "LocalUserName"     TEXT NOT NULL DEFAULT '',
+            "Status"            TEXT NOT NULL DEFAULT 'Pending',
+            "ErrorMessage"      TEXT NULL,
+            "CreatedByUserId"   INTEGER NULL,
+            "CreatedByUserName" TEXT NULL,
+            "CreatedAtUtc"      TEXT NOT NULL,
+            "UpdatedAtUtc"      TEXT NOT NULL
+        );
+        """);
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_SupplierOnboardingRecords_BrandName\" ON \"SupplierOnboardingRecords\" (\"BrandName\");");
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_SupplierOnboardingRecords_ContactEmail\" ON \"SupplierOnboardingRecords\" (\"ContactEmail\");");
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_SupplierOnboardingRecords_Status\" ON \"SupplierOnboardingRecords\" (\"Status\");");
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_SupplierOnboardingRecords_CreatedAtUtc\" ON \"SupplierOnboardingRecords\" (\"CreatedAtUtc\");");
 }
 
 static bool ShouldIgnoreSecurityAuditPath(PathString path)

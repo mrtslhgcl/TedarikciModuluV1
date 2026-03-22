@@ -1,0 +1,180 @@
+@model AdminUsersPagedViewModel
+
+@{
+    ViewData["Title"] = "Kullanıcı Yönetimi";
+    var fromPage = Math.Max(1, Model.Page - 2);
+    var toPage = Math.Min(Model.TotalPages, Model.Page + 2);
+}
+
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Admin</span>
+        <h2 class="page-title">Kullanıcı Yönetimi</h2>
+        <p class="page-description">
+            Toplam @Model.TotalCount kullanıcı var. Şu an @Model.StartRow - @Model.EndRow aralığını görüyorsun.
+        </p>
+    </div>
+    <div class="page-shell-right">
+        <a asp-action="Create" class="btn btn-brand">+ Yeni Kullanıcı</a>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (TempData["InfoMessage"] is string infoMessage)
+{
+    <div class="alert alert-info">@infoMessage</div>
+}
+
+<section class="content-card table-card">
+    <div class="table-card-header">
+        <h3>Kayıtlı kullanıcılar</h3>
+        <p>Kullanıcıları buradan düzenleyebilir, silebilir ve rollerini yönetebilirsin.</p>
+    </div>
+
+    @if (!Model.Users.Any())
+    {
+        <div class="empty-state">Henüz kullanıcı bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-modern align-middle">
+                <thead>
+                    <tr>
+                        <th>Kullanıcı Adı</th>
+                        <th>E-posta</th>
+                        <th>Rol</th>
+                        <th>Oluşturulma</th>
+                        <th>Son Giriş</th>
+                        <th>Rol Güncelle</th>
+                        <th>İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
+                    {
+                        <tr>
+                            <td><strong>@user.UserName</strong></td>
+                            <td class="muted-text">@user.Email</td>
+                            <td>
+                                <span class="chip-soft @(user.Role == AppRoles.Admin ? "success" : string.Empty)">
+                                    @user.Role
+                                </span>
+                            </td>
+                            <td class="muted-text">@user.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="muted-text">@(user.LastLoginAtUtc?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            <td>
+                                <form asp-action="UpdateRole" method="post" class="inline-role-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="userId" value="@user.Id" />
+                                    <div class="role-select-wrapper">
+                                        <select class="form-select form-select-sm" name="role" onchange="this.form.submit()">
+                                            @if (user.Role == AppRoles.User)
+                                            {
+                                                <option value="@AppRoles.User" selected>User</option>
+                                                <option value="@AppRoles.Admin">Admin</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@AppRoles.User">User</option>
+                                                <option value="@AppRoles.Admin" selected>Admin</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </form>
+                            </td>
+                            <td>
+                                <div class="action-buttons-compact">
+                                    <a asp-action="Edit" asp-route-id="@user.Id" class="btn btn-sm btn-secondary" title="Düzenle">Düzenle</a>
+                                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="action-form" onsubmit="return confirm('Bu kullanıcıyı silmek istediğinizden emin misiniz?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-danger-alt" title="Sil">Sil</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 border-top">
+            <div class="muted-text small">
+                Sayfa @Model.Page / @Model.TotalPages &middot; Sayfa başına @Model.PageSize kayıt
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="small muted-text">Sayfa boyutu:</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Sayfa boyutu">
+                    @foreach (var size in new[] { 25, 50, 100 })
+                    {
+                        if (Model.PageSize == size)
+                        {
+                            <a class="btn btn-dark-brand"
+                               asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@size">@size</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-light-brand"
+                               asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@size">@size</a>
+                        }
+                    }
+                </div>
+            </div>
+
+            <nav aria-label="Kullanıcı sayfalama">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="1"
+                           asp-route-pageSize="@Model.PageSize">İlk</a>
+                    </li>
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page - 1)"
+                           asp-route-pageSize="@Model.PageSize">Önceki</a>
+                    </li>
+
+                    @for (var p = fromPage; p <= toPage; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : string.Empty)">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@p"
+                               asp-route-pageSize="@Model.PageSize">@p</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page + 1)"
+                           asp-route-pageSize="@Model.PageSize">Sonraki</a>
+                    </li>
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@Model.TotalPages"
+                           asp-route-pageSize="@Model.PageSize">Son</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</section>
+

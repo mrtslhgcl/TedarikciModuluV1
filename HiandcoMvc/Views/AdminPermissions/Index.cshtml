@@ -1,0 +1,186 @@
+@model AdminPermissionsPagedViewModel
+@{
+    ViewData["Title"] = "Yetki Yönetimi";
+    var fromPage = Math.Max(1, Model.Page - 2);
+    var toPage = Math.Min(Model.TotalPages, Model.Page + 2);
+}
+
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Admin</span>
+        <h2 class="page-title">Kullanıcı Yetkileri</h2>
+        <p class="page-description">
+            Toplam @Model.TotalCount yetki var. Şu an @Model.StartRow - @Model.EndRow aralığını görüyorsun. Yetkileri tanımla ve rol atamalarını düzenle.
+        </p>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<section class="content-card mb-3">
+    <h3 class="mb-3">Yeni Yetki Ekle</h3>
+    <form asp-action="CreatePermission" method="post" class="row g-3">
+        @Html.AntiForgeryToken()
+        <div class="col-md-3">
+            <label class="form-label">Yetki Anahtarı</label>
+            <input type="text" name="key" class="form-control" placeholder="Örn: PRODUCTS.MANAGE" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Yetki Adı</label>
+            <input type="text" name="name" class="form-control" placeholder="Örn: Ürün yönetimi" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Açıklama</label>
+            <input type="text" name="description" class="form-control" placeholder="Opsiyonel açıklama" />
+        </div>
+        <div class="col-md-2 d-grid">
+            <label class="form-label">&nbsp;</label>
+            <button type="submit" class="btn btn-dark-brand">Ekle</button>
+        </div>
+    </form>
+</section>
+
+<section class="content-card table-card">
+    <div class="table-card-header">
+        <h3>Yetki Matrisi</h3>
+        <p>Admin ve User rollerinin işlem yetkilerini satır bazında yönet.</p>
+    </div>
+
+    @if (!Model.Permissions.Any())
+    {
+        <div class="empty-state">Henüz bir yetki tanımı yok.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-modern align-middle">
+                <thead>
+                    <tr>
+                        <th>Key</th>
+                        <th>Ad</th>
+                        <th>Açıklama</th>
+                        <th style="text-align: center; width: 80px;">Admin</th>
+                        <th style="text-align: center; width: 80px;">User</th>
+                        <th>Oluşturulma</th>
+                        <th>İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var permission in Model.Permissions)
+                    {
+                        <tr>
+                            <td><code>@permission.Key</code></td>
+                            <td>@permission.Name</td>
+                            <td class="muted-text" style="max-width: 200px; word-break: break-word;">@permission.Description</td>
+                            <td style="text-align: center;">
+                                <form asp-action="UpdatePermissionRoles" method="post" class="permission-checkbox-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="permissionId" value="@permission.Id" />
+                                    <input type="hidden" name="userAssigned" value="@(permission.UserAssigned.ToString().ToLower())" />
+                                    
+                                    <input type="hidden" name="adminAssigned" value="false" />
+                                    <input type="checkbox" name="adminAssigned" value="true" class="form-check-input permission-toggle" checked="@permission.AdminAssigned" onchange="this.form.submit()" />
+                                </form>
+                            </td>
+                            <td style="text-align: center;">
+                                <form asp-action="UpdatePermissionRoles" method="post" class="permission-checkbox-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="permissionId" value="@permission.Id" />
+                                    <input type="hidden" name="adminAssigned" value="@(permission.AdminAssigned.ToString().ToLower())" />
+                                    
+                                    <input type="hidden" name="userAssigned" value="false" />
+                                    <input type="checkbox" name="userAssigned" value="true" class="form-check-input permission-toggle" checked="@permission.UserAssigned" onchange="this.form.submit()" />
+                                </form>
+                            </td>
+                            <td class="muted-text">@permission.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <form asp-action="DeletePermission" method="post" class="delete-form" onsubmit="return confirm('Bu yetki silinsin mi?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="permissionId" value="@permission.Id" />
+                                    <button type="submit" class="btn btn-sm btn-danger-alt">Sil</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 border-top">
+            <div class="muted-text small">
+                Sayfa @Model.Page / @Model.TotalPages &middot; Sayfa başına @Model.PageSize kayıt
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="small muted-text">Sayfa boyutu:</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Sayfa boyutu">
+                    @foreach (var size in new[] { 25, 50, 100 })
+                    {
+                        if (Model.PageSize == size)
+                        {
+                            <a class="btn btn-dark-brand"
+                               asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@size">@size</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-light-brand"
+                               asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@size">@size</a>
+                        }
+                    }
+                </div>
+            </div>
+
+            <nav aria-label="Yetki sayfalama">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="1"
+                           asp-route-pageSize="@Model.PageSize">İlk</a>
+                    </li>
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page - 1)"
+                           asp-route-pageSize="@Model.PageSize">Önceki</a>
+                    </li>
+
+                    @for (var p = fromPage; p <= toPage; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : string.Empty)">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@p"
+                               asp-route-pageSize="@Model.PageSize">@p</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page + 1)"
+                           asp-route-pageSize="@Model.PageSize">Sonraki</a>
+                    </li>
+                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-page="@Model.TotalPages"
+                           asp-route-pageSize="@Model.PageSize">Son</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</section>

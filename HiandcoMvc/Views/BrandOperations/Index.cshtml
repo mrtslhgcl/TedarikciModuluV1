@@ -1,0 +1,140 @@
+@model BrandOperationsIndexViewModel
+
+@{
+    ViewData["Title"] = "Marka İşlemleri";
+}
+
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Admin</span>
+        <h2 class="page-title">Marka İşlemleri</h2>
+        <p class="page-description">
+            Yeni marka oluşturun, Ticimax'a entegre edin ve lokal tedarikçi hesabını otomatik açtırın.
+        </p>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<section class="content-card">
+    <div class="table-card-header">
+        <h3>Yeni Marka Oluştur</h3>
+        <p>Formu doldurun. Marka ve tedarikçi Ticimax'a eklenecek, ardından lokal kullanıcı hesabı otomatik oluşturulacaktır.</p>
+    </div>
+
+    <form asp-action="Index" method="post" class="needs-validation p-3">
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Form.BrandName" class="form-label">Marka Adı</label>
+                    <input asp-for="Form.BrandName" class="form-control" placeholder="Marka adı girin" />
+                    <span asp-validation-for="Form.BrandName" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Form.ContactEmail" class="form-label">İletişim E-postası</label>
+                    <input asp-for="Form.ContactEmail" type="email" class="form-control" placeholder="ornek@email.com" />
+                    <span asp-validation-for="Form.ContactEmail" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Form.ContactFirstName" class="form-label">İletişim Adı</label>
+                    <input asp-for="Form.ContactFirstName" class="form-control" placeholder="Ad girin" />
+                    <span asp-validation-for="Form.ContactFirstName" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Form.ContactLastName" class="form-label">İletişim Soyadı</label>
+                    <input asp-for="Form.ContactLastName" class="form-control" placeholder="Soyad girin" />
+                    <span asp-validation-for="Form.ContactLastName" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-brand">Marka Oluştur</button>
+        </div>
+    </form>
+</section>
+
+<section class="content-card table-card mt-4">
+    <div class="table-card-header">
+        <h3>Son İşlem Kayıtları</h3>
+        <p>Son 50 marka onboarding kaydı aşağıda listelenmektedir.</p>
+    </div>
+
+    @if (!Model.RecentRecords.Any())
+    {
+        <div class="empty-state">Henüz marka işlem kaydı bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-modern align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Marka</th>
+                        <th>İletişim</th>
+                        <th>Ticimax Marka ID</th>
+                        <th>Ticimax Tedarikçi ID</th>
+                        <th>Lokal Kullanıcı</th>
+                        <th>Durum</th>
+                        <th>Tarih</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var record in Model.RecentRecords)
+                    {
+                        <tr>
+                            <td>@record.Id</td>
+                            <td><strong>@record.BrandName</strong></td>
+                            <td>
+                                <small>@record.ContactFirstName @record.ContactLastName</small><br />
+                                <small class="text-muted">@record.ContactEmail</small>
+                            </td>
+                            <td>@(record.TicimaxBrandId?.ToString() ?? "—")</td>
+                            <td>@(record.TicimaxSupplierId?.ToString() ?? "—")</td>
+                            <td>@(string.IsNullOrWhiteSpace(record.LocalUserName) ? "—" : record.LocalUserName)</td>
+                            <td>
+                                @if (record.Status == "Success")
+                                {
+                                    <span class="badge bg-success">Başarılı</span>
+                                }
+                                else if (record.Status == "Failed")
+                                {
+                                    <span class="badge bg-danger" title="@record.ErrorMessage">Başarısız</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">Beklemede</span>
+                                }
+                            </td>
+                            <td><small>@record.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

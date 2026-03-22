@@ -1,0 +1,61 @@
+@model CreateUserViewModel
+
+@{
+    ViewData["Title"] = "Yeni Kullanıcı Oluştur";
+}
+
+<div class="page-header-top">
+    <h2>Yeni Kullanıcı Oluştur</h2>
+    <p class="page-subtitle">Sisteme yeni bir kullanıcı ekleyin</p>
+</div>
+
+<div class="form-card">
+    <form asp-action="Create" method="post" class="needs-validation">
+        @Html.AntiForgeryToken()
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="UserName" class="form-label">Kullanıcı Adı</label>
+                    <input asp-for="UserName" class="form-control" placeholder="Kullanıcı adı girin" />
+                    <span asp-validation-for="UserName" class="invalid-feedback"></span>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Email" class="form-label">E-posta</label>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="E-posta girin" />
+                    <span asp-validation-for="Email" class="invalid-feedback"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Password" class="form-label">Şifre</label>
+                    <input asp-for="Password" type="password" class="form-control" placeholder="Şifre girin" />
+                    <span asp-validation-for="Password" class="invalid-feedback"></span>
+                    <small class="text-muted">En az 6 karakter</small>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Role" class="form-label">Rol</label>
+                    <select asp-for="Role" class="form-select">
+                        <option value="User">Kullanıcı</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                    <span asp-validation-for="Role" class="invalid-feedback"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-brand">Kullanıcı Oluştur</button>
+            <a asp-action="Index" class="btn btn-secondary">İptal</a>
+        </div>
+    </form>
+</div>

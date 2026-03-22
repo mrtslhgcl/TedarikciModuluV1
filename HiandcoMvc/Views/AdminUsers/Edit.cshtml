@@ -1,0 +1,62 @@
+@model EditUserViewModel
+
+@{
+    ViewData["Title"] = "Kullanıcı Düzenle";
+}
+
+<div class="page-header-top">
+    <h2>Kullanıcı Düzenle</h2>
+    <p class="page-subtitle">Kullanıcı bilgilerini güncelleyin</p>
+</div>
+
+<div class="form-card">
+    <form asp-action="Edit" method="post" class="needs-validation">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="UserName" class="form-label">Kullanıcı Adı</label>
+                    <input asp-for="UserName" class="form-control" placeholder="Kullanıcı adı" disabled />
+                    <small class="text-muted">Kullanıcı adı değiştirilemez</small>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Email" class="form-label">E-posta</label>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="E-posta girin" />
+                    <span asp-validation-for="Email" class="invalid-feedback"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="NewPassword" class="form-label">Yeni Şifre (İsteğe Bağlı)</label>
+                    <input asp-for="NewPassword" type="password" class="form-control" placeholder="Şifre değiştirmek için doldurun" />
+                    <span asp-validation-for="NewPassword" class="invalid-feedback"></span>
+                    <small class="text-muted">Boş bırakırsanız mevcut şifre korunur</small>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Role" class="form-label">Rol</label>
+                    <select asp-for="Role" class="form-select">
+                        <option value="User">Kullanıcı</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                    <span asp-validation-for="Role" class="invalid-feedback"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-brand">Değişiklikleri Kaydet</button>
+            <a asp-action="Index" class="btn btn-secondary">İptal</a>
+        </div>
+    </form>
+</div>

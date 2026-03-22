@@ -1,8 +1,64 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Dashboard";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Hoş geldin @User.Identity?.Name</h1>
-    <p>Giriş sistemi ve audit log altyapısı aktif.</p>
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Genel Durum</span>
+        <h2 class="page-title">Hoş geldin, @User.Identity?.Name 👋</h2>
+        <p class="page-description">
+            Panelin temel güvenlik ve audit altyapısı aktif. Buradan kullanıcı erişimi, güvenlik olayları
+            ve sistem davranışlarını daha kontrollü şekilde yönetebilirsin.
+        </p>
+    </div>
+    <div class="page-actions">
+        @if (User.IsInRole(AppRoles.Admin))
+        {
+            <a asp-controller="Logs" asp-action="Index" class="btn btn-dark-brand">Audit Loglarını Aç</a>
+        }
+        <a asp-controller="Home" asp-action="Privacy" class="btn btn-light-brand">Politikaları Gör</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <section class="stat-card">
+        <span class="stat-card-label">Kimlik Doğrulama</span>
+        <div class="stat-card-value">Aktif</div>
+        <p class="stat-card-note">Cookie auth ve şifre hashleme sistemi çalışıyor.</p>
+    </section>
+
+    <section class="stat-card">
+        <span class="stat-card-label">Rol Yapısı</span>
+        <div class="stat-card-value">@(User.IsInRole(AppRoles.Admin) ? "Admin" : "User")</div>
+        <p class="stat-card-note">Oturumdaki kullanıcının mevcut erişim seviyesi gösteriliyor.</p>
+    </section>
+
+    <section class="stat-card">
+        <span class="stat-card-label">Audit İzleme</span>
+        <div class="stat-card-value">Temiz</div>
+        <p class="stat-card-note">Düşük değerli GET kayıtları ayıklandı, kritik işlemler tutuluyor.</p>
+    </section>
+</div>
+
+<div class="dashboard-grid mt-4">
+    <section class="content-card">
+        <span class="page-eyebrow">Sistem Özeti</span>
+        <h3 class="page-title">Şu anda hazır olan ana modüller</h3>
+        <ul class="list-clean">
+            <li>Kayıt ol / giriş yap / çıkış yap akışı</li>
+            <li>Rol bazlı yetkilendirme ve admin erişimi</li>
+            <li>Audit log tablosu ve event type sınıflandırması</li>
+            <li>Yetkisiz erişim denemeleri için güvenlik kaydı</li>
+        </ul>
+    </section>
+
+    <aside class="content-card">
+        <span class="page-eyebrow">Sonraki Adımlar</span>
+        <h3 class="page-title">Bence buradan yürüyelim</h3>
+        <ul class="list-clean">
+            <li>Kullanıcı yönetim ekranı</li>
+            <li>Log filtreleme ve tarih aralığı</li>
+            <li>İş modülleri: ürünler, siparişler, entegrasyonlar</li>
+        </ul>
+    </aside>
 </div>

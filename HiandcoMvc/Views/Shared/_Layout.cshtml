@@ -1,78 +1,190 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@{
+    var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
+    var pageTitle = ViewData["Title"]?.ToString() ?? "Dashboard";
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isAdmin = User.IsInRole(AppRoles.Admin);
+    var isAuthPage = currentController == "Account" && (currentAction == "Login" || currentAction == "Register");
+    var displayName = isAuthenticated ? (User.Identity?.Name ?? "Kullanıcı") : "Misafir";
+}
+
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - HiandcoMvc</title>
-    <script type="importmap"></script>
+    <title>@pageTitle - Hiandco Supplier Panel</title>
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/HiandcoMvc.styles.css" asp-append-version="true" />
+
+    @RenderSection("Styles", required: false)
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">HiandcoMvc</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        @if (User.IsInRole(AppRoles.Admin))
+    @if (isAuthPage && !isAuthenticated)
+    {
+        <div class="auth-shell">
+            <div class="auth-hero">
+                <div class="auth-hero-badge">Hiandco Supplier Panel</div>
+                <h1>Tedarikçi yönetimini tek panelde toparla.</h1>
+                <p>
+                    Giriş, audit log ve yönetim akışlarını daha temiz bir arayüzde kullan.
+                    Kısacası: daha az kaos, daha çok kontrol.
+                </p>
+
+                <div class="auth-feature-list">
+                    <div class="auth-feature-item">Rol bazlı yetkilendirme</div>
+                    <div class="auth-feature-item">Güvenli şifre hashleme</div>
+                    <div class="auth-feature-item">Temiz audit log altyapısı</div>
+                </div>
+            </div>
+
+            <main class="auth-panel">
+                <a asp-controller="Home" asp-action="Index" class="brand-block brand-block-auth">
+                    <div class="brand-mark">H</div>
+                    <div class="brand-copy">
+                        <span class="brand-title">Hiandco</span>
+                        <span class="brand-subtitle">Supplier Panel</span>
+                    </div>
+                </a>
+
+                @RenderBody()
+            </main>
+        </div>
+    }
+    else
+    {
+        <div class="app-shell">
+            <aside class="app-sidebar">
+                <div class="sidebar-top">
+                    <a asp-controller="Home" asp-action="Index" class="brand-block">
+                        <div class="brand-mark">H</div>
+                        <div class="brand-copy">
+                            <span class="brand-title">Hiandco</span>
+                            <span class="brand-subtitle">Supplier Panel</span>
+                        </div>
+                    </a>
+
+                    <div class="brand-mini-text">
+                        Yönetim, kullanıcı güvenliği ve operasyon kayıtlarını tek ekranda toparlayan sade panel yapısı.
+                    </div>
+                </div>
+
+                <nav class="sidebar-nav">
+                    <a class="sidebar-link @((currentController == "Home" && currentAction == "Index") ? "active" : "")"
+                       asp-controller="Home"
+                       asp-action="Index">
+                        <span>Dashboard</span>
+                    </a>
+
+                    <a class="sidebar-link @((currentController == "Home" && currentAction == "Privacy") ? "active" : "")"
+                       asp-controller="Home"
+                       asp-action="Privacy">
+                        <span>Politikalar</span>
+                    </a>
+
+                    @if (isAdmin)
+                    {
+                        <a class="sidebar-link @(currentController == "AdminUsers" ? "active" : "")"
+                           asp-controller="AdminUsers"
+                           asp-action="Index">
+                            <span>Kullanıcı Yönetimi</span>
+                        </a>
+
+                        <a class="sidebar-link @(currentController == "AdminPermissions" ? "active" : "")"
+                           asp-controller="AdminPermissions"
+                           asp-action="Index">
+                            <span>Yetki Yönetimi</span>
+                        </a>
+
+                        <a class="sidebar-link @(currentController == "Logs" ? "active" : "")"
+                           asp-controller="Logs"
+                           asp-action="Index">
+                            <span>Audit Logları</span>
+                        </a>
+
+                        <a class="sidebar-link @(currentController == "BrandOperations" ? "active" : "")"
+                           asp-controller="BrandOperations"
+                           asp-action="Index">
+                            <span>Marka İşlemleri</span>
+                        </a>
+                    }
+                </nav>
+
+                <div class="sidebar-bottom">
+                    <div class="sidebar-status-label">Durum</div>
+                    <div class="sidebar-status-card">
+                        <span class="status-dot"></span>
+                        <div>
+                            <strong>@(isAuthenticated ? "Oturum aktif" : "Misafir görünümü")</strong>
+                            <p>@(isAdmin ? "Admin yetkileri açık" : "Standart kullanıcı akışı")</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <div class="app-main">
+                <header class="app-header">
+                    <div class="app-header-left">
+                        <div class="page-breadcrumb">
+                            Hiandco / Supplier Panel
+                        </div>
+                        <h1 class="page-heading">@pageTitle</h1>
+                    </div>
+
+                    <div class="app-header-right">
+                        @RenderSection("TopbarActions", required: false)
+
+                        <a href="https://www.hiandco.tr/" target="_blank" class="btn btn-outline-brand btn-sm" rel="noreferrer">
+                            Mağazayı Gör
+                        </a>
+
+                        <div class="user-chip">
+                            <span class="user-chip-dot"></span>
+                            <span>@displayName</span>
+                            <small>@(isAdmin ? "Admin" : (isAuthenticated ? "User" : "Guest"))</small>
+                        </div>
+
+                        @if (isAuthenticated)
                         {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Logs" asp-action="Index">Loglar</a>
-                            </li>
-                        }
-                    </ul>
-                    <ul class="navbar-nav">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item d-flex align-items-center me-2 text-muted small">
-                                @User.Identity.Name (@(User.IsInRole(AppRoles.Admin) ? "Admin" : "User"))
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-link nav-link text-dark">Çıkış</button>
-                                </form>
-                            </li>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="logout-form">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-dark-brand btn-sm">Çıkış Yap</button>
+                            </form>
                         }
                         else
                         {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Giriş</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
-                            </li>
+                            <div class="header-auth-actions">
+                                <a asp-controller="Account" asp-action="Login" class="btn btn-light-brand btn-sm">Giriş Yap</a>
+                            </div>
                         }
-                    </ul>
-                </div>
-            </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+                    </div>
+                </header>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - HiandcoMvc - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                <main class="app-content">
+                    @RenderBody()
+                </main>
+                <footer class="app-footer">
+                    <div class="footer-left">
+                        <strong>Hiandco Supplier Panel</strong>
+                        <span>Güvenli erişim, sade yönetim, temiz kayıt akışı.</span>
+                    </div>
+                    <div class="footer-right">
+                        <a asp-controller="Home" asp-action="Privacy">Gizlilik</a>
+                        @if (!isAuthenticated)
+                        {
+                            <a asp-controller="Account" asp-action="Login">Giriş</a>
+                        }
+                    </div>
+                </footer>
+            </div>
         </div>
-    </footer>
+    }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+
+    @RenderSection("Scripts", required: false)
 </body>
 </html>

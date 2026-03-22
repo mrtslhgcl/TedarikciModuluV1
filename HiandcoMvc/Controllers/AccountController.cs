@@ -106,66 +106,7 @@ public class AccountController : Controller
         return RedirectToAction("Index", "Home");
     }
 
-    [AllowAnonymous]
-    [HttpGet]
-    public IActionResult Register()
-    {
-        return View(new RegisterViewModel());
-    }
 
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel model)
-    {
-        if (!ModelState.IsValid)
-        {
-            HttpContext.Items["AuditSuccess"] = false;
-            HttpContext.Items["AuditEventType"] = AuditEventTypes.UserRegisterFailed;
-            HttpContext.Items["AuditMessage"] = "Geçersiz kayıt formu gönderildi.";
-            return View(model);
-        }
-
-        var usernameExists = await _dbContext.Users.AnyAsync(x => x.UserName == model.UserName);
-        if (usernameExists)
-        {
-            ModelState.AddModelError(nameof(model.UserName), "Bu kullanıcı adı zaten kullanılıyor.");
-            HttpContext.Items["AuditSuccess"] = false;
-            HttpContext.Items["AuditEventType"] = AuditEventTypes.UserRegisterFailed;
-            HttpContext.Items["AuditMessage"] = $"Kayıt başarısız - kullanıcı adı kullanımda: {model.UserName}";
-            return View(model);
-        }
-
-        var emailExists = await _dbContext.Users.AnyAsync(x => x.Email == model.Email);
-        if (emailExists)
-        {
-            ModelState.AddModelError(nameof(model.Email), "Bu e-posta zaten kayıtlı.");
-            HttpContext.Items["AuditSuccess"] = false;
-            HttpContext.Items["AuditEventType"] = AuditEventTypes.UserRegisterFailed;
-            HttpContext.Items["AuditMessage"] = $"Kayıt başarısız - e-posta kullanımda: {model.Email}";
-            return View(model);
-        }
-
-        var user = new AppUser
-        {
-            UserName = model.UserName,
-            Email = model.Email,
-            Role = AppRoles.User,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        user.PasswordHash = _passwordHasher.HashPassword(user, model.Password);
-
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
-
-        HttpContext.Items["AuditSuccess"] = true;
-        HttpContext.Items["AuditEventType"] = AuditEventTypes.UserRegisterSuccess;
-        HttpContext.Items["AuditMessage"] = $"Yeni kullanıcı kaydı oluşturuldu: {user.UserName}";
-
-        TempData["SuccessMessage"] = "Kayıt başarılı. Giriş yapabilirsiniz.";
-        return RedirectToAction(nameof(Login));
-    }
 
     [Authorize]
     [HttpPost]
