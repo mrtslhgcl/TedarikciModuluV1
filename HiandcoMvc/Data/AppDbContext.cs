@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<SupplierOnboardingRecord> SupplierOnboardingRecords => Set<SupplierOnboardingRecord>();
+    public DbSet<Product> Products => Set<Product>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -85,6 +86,26 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(x => x.BrandName);
             entity.HasIndex(x => x.ContactEmail);
+            entity.HasIndex(x => x.Status);
+            entity.HasIndex(x => x.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.Property(x => x.UrunAdi).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Aciklama).IsRequired();
+            entity.Property(x => x.AnaKategoriAdi).HasMaxLength(200);
+            entity.Property(x => x.KategoriIDleri).HasMaxLength(1000);
+            entity.Property(x => x.Resimler).HasMaxLength(4000);
+            entity.Property(x => x.UrunSayfaAdresi).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.VaryasyonlarJson);
+            entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.ErrorMessage).HasMaxLength(2000);
+            entity.Property(x => x.CreatedByUserName).HasMaxLength(100);
+
+            entity.HasIndex(x => x.UrunAdi);
+            entity.HasIndex(x => x.UrunSayfaAdresi).IsUnique();
+            entity.HasIndex(x => x.TedarikciID);
             entity.HasIndex(x => x.Status);
             entity.HasIndex(x => x.CreatedAtUtc);
         });

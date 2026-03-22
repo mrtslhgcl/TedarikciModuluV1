@@ -4,6 +4,13 @@
     ViewData["Title"] = "Kullanıcı Yönetimi";
     var fromPage = Math.Max(1, Model.Page - 2);
     var toPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    string GetSortIcon(string? sortOrder, string ascVal, string descVal)
+    {
+        if (sortOrder == ascVal) return "↑";
+        if (sortOrder == descVal) return "↓";
+        return "↕";
+    }
 }
 
 <div class="page-shell">
@@ -50,10 +57,26 @@
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th>Kullanıcı Adı</th>
-                        <th>E-posta</th>
-                        <th>Rol</th>
-                        <th>Oluşturulma</th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "name_asc" ? "name_desc" : "name_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Kullanıcı Adı <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "name_asc", "name_desc")</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "email_asc" ? "email_desc" : "email_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                E-posta <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "email_asc", "email_desc")</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "role_asc" ? "role_desc" : "role_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Rol <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "role_asc", "role_desc")</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "date_asc" ? "date_desc" : "date_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Oluşturulma <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "date_asc", "date_desc")</span>
+                            </a>
+                        </th>
                         <th>Son Giriş</th>
                         <th>Rol Güncelle</th>
                         <th>İşlemler</th>
@@ -122,6 +145,7 @@
                             <a class="btn btn-dark-brand"
                                asp-action="Index"
                                asp-route-page="1"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@size">@size</a>
                         }
                         else
@@ -129,6 +153,7 @@
                             <a class="btn btn-light-brand"
                                asp-action="Index"
                                asp-route-page="1"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@size">@size</a>
                         }
                     }
@@ -141,12 +166,14 @@
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="1"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">İlk</a>
                     </li>
                     <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@(Model.Page - 1)"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Önceki</a>
                     </li>
 
@@ -156,6 +183,7 @@
                             <a class="page-link"
                                asp-action="Index"
                                asp-route-page="@p"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@Model.PageSize">@p</a>
                         </li>
                     }
@@ -164,12 +192,14 @@
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@(Model.Page + 1)"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Sonraki</a>
                     </li>
                     <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@Model.TotalPages"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Son</a>
                     </li>
                 </ul>

@@ -9,13 +9,7 @@ namespace HiandcoMvc.Filters;
 
 public class RequestAuditFilter : IAsyncActionFilter
 {
-    private static readonly HashSet<string> LowValueGetEndpoints =
-    [
-        "Home/Index",
-        "Home/Privacy",
-        "Account/Login",
-        "Account/Register"
-    ];
+    private static readonly HashSet<string> ImportantGetEndpoints = [];
 
     private readonly IAuditLogger _auditLogger;
     private readonly ILogger<RequestAuditFilter> _logger;
@@ -64,13 +58,12 @@ public class RequestAuditFilter : IAsyncActionFilter
 
         if (string.IsNullOrWhiteSpace(eventType))
         {
+            if (isGetRequest && isSuccess)
+            {
+                // Standart ve başarılı GET isteklerini log kirliliği yapmaması için atlıyoruz.
+                return;
+            }
             eventType = isSuccess ? AuditEventTypes.WebRequestSuccess : AuditEventTypes.WebRequestFailed;
-        }
-
-        var isLowValueGet = isGetRequest && LowValueGetEndpoints.Contains(endpointKey);
-        if (isLowValueGet && isSuccess)
-        {
-            return;
         }
 
         var log = new AuditLog

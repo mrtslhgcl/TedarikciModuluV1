@@ -1,15 +1,22 @@
 @model LogsIndexViewModel
 @{
-    ViewData["Title"] = "İşlem Logları";
+    ViewData["Title"] = "Log Kayıtları";
 
     var fromPage = Math.Max(1, Model.Page - 2);
     var toPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    string GetSortIcon(string sortOrder, string ascVal, string descVal)
+    {
+        if (sortOrder == ascVal) return "↑";
+        if (sortOrder == descVal) return "↓";
+        return "↕";
+    }
 }
 
 <div class="page-shell">
     <div class="page-shell-left">
         <span class="page-eyebrow">Audit Merkezi</span>
-        <h2 class="page-title">İşlem Logları</h2>
+        <h2 class="page-title">Log Kayıtları</h2>
         <p class="page-description">
             Toplam @Model.TotalCount kayıt var. Şu an @Model.StartRow - @Model.EndRow aralığını görüyorsun.
         </p>
@@ -53,6 +60,7 @@
 
         <div class="col-md-2 d-flex gap-2">
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" name="sortOrder" value="@Model.CurrentSortOrder" />
             <button type="submit" class="btn btn-dark-brand w-100">Filtrele</button>
             <a asp-action="Index" class="btn btn-light-brand">Sıfırla</a>
         </div>
@@ -75,9 +83,33 @@
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th>Zaman (UTC)</th>
-                        <th>Kullanıcı</th>
-                        <th>EventType</th>
+                        <th>
+                            <a class="text-dark text-decoration-none" asp-action="Index" 
+                               asp-route-sortOrder="@(Model.CurrentSortOrder == "date_desc" ? "date_asc" : "date_desc")"
+                               asp-route-userName="@Model.UserNameQuery" asp-route-eventType="@Model.EventType" 
+                               asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" 
+                               asp-route-pageSize="@Model.PageSize">
+                                Zaman (TSİ) @GetSortIcon(Model.CurrentSortOrder ?? "date_desc", "date_asc", "date_desc")
+                            </a>
+                        </th>
+                        <th>
+                            <a class="text-dark text-decoration-none" asp-action="Index" 
+                               asp-route-sortOrder="@(Model.CurrentSortOrder == "name_asc" ? "name_desc" : "name_asc")"
+                               asp-route-userName="@Model.UserNameQuery" asp-route-eventType="@Model.EventType" 
+                               asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" 
+                               asp-route-pageSize="@Model.PageSize">
+                                Kullanıcı @GetSortIcon(Model.CurrentSortOrder ?? "", "name_asc", "name_desc")
+                            </a>
+                        </th>
+                        <th>
+                            <a class="text-dark text-decoration-none" asp-action="Index" 
+                               asp-route-sortOrder="@(Model.CurrentSortOrder == "event_asc" ? "event_desc" : "event_asc")"
+                               asp-route-userName="@Model.UserNameQuery" asp-route-eventType="@Model.EventType" 
+                               asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" 
+                               asp-route-pageSize="@Model.PageSize">
+                                EventType @GetSortIcon(Model.CurrentSortOrder ?? "", "event_asc", "event_desc")
+                            </a>
+                        </th>
                         <th>İşlem</th>
                         <th>Yol</th>
                         <th>Metot</th>
@@ -91,7 +123,7 @@
                     @foreach (var log in Model.Logs)
                     {
                         <tr>
-                            <td>@log.PerformedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@log.PerformedAtUtc.AddHours(3).ToString("yyyy-MM-dd HH:mm:ss")</td>
                             <td>@(string.IsNullOrWhiteSpace(log.UserName) ? "Anonim" : log.UserName)</td>
                             <td><code>@(string.IsNullOrWhiteSpace(log.EventType) ? "-" : log.EventType)</code></td>
                             <td>@log.ControllerName/@log.ActionName</td>
@@ -130,7 +162,8 @@
                                asp-route-userName="@Model.UserNameQuery"
                                asp-route-eventType="@Model.EventType"
                                asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">@size</a>
+                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">@size</a>
                         }
                         else
                         {
@@ -141,7 +174,8 @@
                                asp-route-userName="@Model.UserNameQuery"
                                asp-route-eventType="@Model.EventType"
                                asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">@size</a>
+                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">@size</a>
                         }
                     }
                 </div>
@@ -157,7 +191,8 @@
                            asp-route-userName="@Model.UserNameQuery"
                            asp-route-eventType="@Model.EventType"
                            asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">İlk</a>
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">İlk</a>
                     </li>
                     <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
                         <a class="page-link"
@@ -167,7 +202,8 @@
                            asp-route-userName="@Model.UserNameQuery"
                            asp-route-eventType="@Model.EventType"
                            asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">Önceki</a>
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">Önceki</a>
                     </li>
 
                     @for (var p = fromPage; p <= toPage; p++)
@@ -180,7 +216,8 @@
                                asp-route-userName="@Model.UserNameQuery"
                                asp-route-eventType="@Model.EventType"
                                asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">@p</a>
+                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">@p</a>
                         </li>
                     }
 
@@ -192,7 +229,8 @@
                            asp-route-userName="@Model.UserNameQuery"
                            asp-route-eventType="@Model.EventType"
                            asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">Sonraki</a>
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">Sonraki</a>
                     </li>
                     <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
                         <a class="page-link"
@@ -202,7 +240,8 @@
                            asp-route-userName="@Model.UserNameQuery"
                            asp-route-eventType="@Model.EventType"
                            asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))">Son</a>
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-sortOrder="@Model.CurrentSortOrder">Son</a>
                     </li>
                 </ul>
             </nav>

@@ -110,7 +110,7 @@ public class BrandProvisioningService : IBrandProvisioningService
             {
                 UserName = uniqueUserName,
                 Email = normalizedEmail,
-                Role = AppRoles.Supplier,
+                Role = AppRoles.User,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -149,6 +149,63 @@ public class BrandProvisioningService : IBrandProvisioningService
         }
     }
 
+    public async Task DeprovisionAsync(
+        int onboardingRecordId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await _dbContext.SupplierOnboardingRecords
+            .FirstOrDefaultAsync(x => x.Id == onboardingRecordId, cancellationToken);
+
+        if (record is null)
+        {
+            throw new InvalidOperationException("Onboarding kaydı bulunamadı.");
+        }
+
+        // 1. Ticimax'tan markayı sil
+        if (record.TicimaxBrandId.HasValue && record.TicimaxBrandId.Value > 0)
+        {
+            try
+            {
+                await _ticimaxProvisioningGateway.DeleteBrandAsync(
+                    record.TicimaxBrandId.Value, cancellationToken);
+            }
+            catch (Exception)
+            {
+                // Ticimax hatası lokal silmeyi engellemez, devam et
+            }
+        }
+
+        // 2. Ticimax'tan tedarikçiyi sil
+        if (record.TicimaxSupplierId.HasValue && record.TicimaxSupplierId.Value > 0)
+        {
+            try
+            {
+                await _ticimaxProvisioningGateway.DeleteSupplierAsync(
+                    record.TicimaxSupplierId.Value, cancellationToken);
+            }
+            catch (Exception)
+            {
+                // Ticimax hatası lokal silmeyi engellemez, devam et
+            }
+        }
+
+        // 3. Lokal kullanıcıyı sil
+        if (record.LocalUserId.HasValue)
+        {
+            var localUser = await _dbContext.Users
+                .FirstOrDefaultAsync(x => x.Id == record.LocalUserId.Value, cancellationToken);
+
+            if (localUser is not null)
+            {
+                _dbContext.Users.Remove(localUser);
+            }
+        }
+
+        // 4. Onboarding kaydını sil
+        _dbContext.SupplierOnboardingRecords.Remove(record);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<string> GenerateUniqueUserNameAsync(
         string email,
         string firstName,
@@ -161,7 +218,7 @@ public class BrandProvisioningService : IBrandProvisioningService
             SanitizeForUserName(emailPrefix) ??
             SanitizeForUserName($"{firstName}.{lastName}") ??
             SanitizeForUserName(brandName) ??
-            "supplier";
+            "user";
 
         var candidate = baseName;
         var counter = 1;

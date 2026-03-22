@@ -28,5 +28,17 @@ public static class AuditEventTypes
     public const string WebRequestFailed = "Web.Request.Failed";
     public const string SupplierOnboardingSuccess = "Supplier.Onboarding.Success";
     public const string SupplierOnboardingFailed = "Supplier.Onboarding.Failed";
+    public const string BrandDeleteSuccess = "Brand.Delete.Success";
+    public const string BrandDeleteFailed = "Brand.Delete.Failed";
+
+    public const string ProductCreated = "Product.Created";
+    public const string ProductCreateFailed = "Product.Create.Failed";
+    public const string ProductUpdated = "Product.Updated";
+    public const string ProductUpdateFailed = "Product.Update.Failed";
+    public const string ProductDeleted = "Product.Deleted";
+    public const string ProductDeleteFailed = "Product.Delete.Failed";
+    public const string ProductSynced = "Product.Synced";
+    public const string ProductSyncFailed = "Product.Sync.Failed";
 
 }
+

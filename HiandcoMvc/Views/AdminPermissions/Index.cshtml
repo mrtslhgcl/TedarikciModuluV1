@@ -3,6 +3,13 @@
     ViewData["Title"] = "Yetki Yönetimi";
     var fromPage = Math.Max(1, Model.Page - 2);
     var toPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    string GetSortIcon(string? sortOrder, string ascVal, string descVal)
+    {
+        if (sortOrder == ascVal) return "↑";
+        if (sortOrder == descVal) return "↓";
+        return "↕";
+    }
 }
 
 <div class="page-shell">
@@ -64,12 +71,24 @@
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th>Key</th>
-                        <th>Ad</th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "key_asc" ? "key_desc" : "key_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Key <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "key_asc", "key_desc")</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "name_asc" ? "name_desc" : "name_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Ad <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "name_asc", "name_desc")</span>
+                            </a>
+                        </th>
                         <th>Açıklama</th>
                         <th style="text-align: center; width: 80px;">Admin</th>
                         <th style="text-align: center; width: 80px;">User</th>
-                        <th>Oluşturulma</th>
+                        <th>
+                            <a asp-action="Index" asp-route-sortOrder="@(Model.CurrentSortOrder == "date_asc" ? "date_desc" : "date_asc")" asp-route-page="@Model.Page" asp-route-pageSize="@Model.PageSize" class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                Oluşturulma <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "date_asc", "date_desc")</span>
+                            </a>
+                        </th>
                         <th>İşlem</th>
                     </tr>
                 </thead>
@@ -86,8 +105,8 @@
                                     <input type="hidden" name="permissionId" value="@permission.Id" />
                                     <input type="hidden" name="userAssigned" value="@(permission.UserAssigned.ToString().ToLower())" />
                                     
-                                    <input type="hidden" name="adminAssigned" value="false" />
                                     <input type="checkbox" name="adminAssigned" value="true" class="form-check-input permission-toggle" checked="@permission.AdminAssigned" onchange="this.form.submit()" />
+                                    <input type="hidden" name="adminAssigned" value="false" />
                                 </form>
                             </td>
                             <td style="text-align: center;">
@@ -96,8 +115,8 @@
                                     <input type="hidden" name="permissionId" value="@permission.Id" />
                                     <input type="hidden" name="adminAssigned" value="@(permission.AdminAssigned.ToString().ToLower())" />
                                     
-                                    <input type="hidden" name="userAssigned" value="false" />
                                     <input type="checkbox" name="userAssigned" value="true" class="form-check-input permission-toggle" checked="@permission.UserAssigned" onchange="this.form.submit()" />
+                                    <input type="hidden" name="userAssigned" value="false" />
                                 </form>
                             </td>
                             <td class="muted-text">@permission.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
@@ -129,6 +148,7 @@
                             <a class="btn btn-dark-brand"
                                asp-action="Index"
                                asp-route-page="1"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@size">@size</a>
                         }
                         else
@@ -136,6 +156,7 @@
                             <a class="btn btn-light-brand"
                                asp-action="Index"
                                asp-route-page="1"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@size">@size</a>
                         }
                     }
@@ -148,12 +169,14 @@
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="1"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">İlk</a>
                     </li>
                     <li class="page-item @(Model.Page <= 1 ? "disabled" : string.Empty)">
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@(Model.Page - 1)"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Önceki</a>
                     </li>
 
@@ -163,6 +186,7 @@
                             <a class="page-link"
                                asp-action="Index"
                                asp-route-page="@p"
+                               asp-route-sortOrder="@Model.CurrentSortOrder"
                                asp-route-pageSize="@Model.PageSize">@p</a>
                         </li>
                     }
@@ -171,12 +195,14 @@
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@(Model.Page + 1)"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Sonraki</a>
                     </li>
                     <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : string.Empty)">
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-page="@Model.TotalPages"
+                           asp-route-sortOrder="@Model.CurrentSortOrder"
                            asp-route-pageSize="@Model.PageSize">Son</a>
                     </li>
                 </ul>

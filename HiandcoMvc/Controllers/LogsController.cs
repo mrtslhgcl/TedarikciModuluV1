@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HiandcoMvc.Controllers;
 
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Policy = "Audit.View")]
 public class LogsController : Controller
 {
     private readonly AppDbContext _dbContext;
@@ -23,11 +23,10 @@ public class LogsController : Controller
         string? userName = null,
         string? eventType = null,
         DateTime? fromDate = null,
-        DateTime? toDate = null)
+        DateTime? toDate = null,
+        string? sortOrder = null)
     {
-        HttpContext.Items["AuditEventType"] = AuditEventTypes.AuditLogViewed;
-        HttpContext.Items["AuditSuccess"] = true;
-        HttpContext.Items["AuditMessage"] = "Admin log kayıtlarını görüntüledi.";
+        // Event Tipi atamaları siliyoruz, filter zaten GET view loglarını ignore edecek
 
         page = page < 1 ? 1 : page;
         pageSize = pageSize switch
@@ -72,7 +71,28 @@ public class LogsController : Controller
             query = query.Where(x => x.PerformedAtUtc < toUtcExclusive);
         }
 
-        query = query.OrderByDescending(x => x.PerformedAtUtc);
+        switch (sortOrder)
+        {
+            case "date_asc":
+                query = query.OrderBy(x => x.PerformedAtUtc);
+                break;
+            case "name_asc":
+                query = query.OrderBy(x => x.UserName);
+                break;
+            case "name_desc":
+                query = query.OrderByDescending(x => x.UserName);
+                break;
+            case "event_asc":
+                query = query.OrderBy(x => x.EventType);
+                break;
+            case "event_desc":
+                query = query.OrderByDescending(x => x.EventType);
+                break;
+            case "date_desc":
+            default:
+                query = query.OrderByDescending(x => x.PerformedAtUtc);
+                break;
+        }
 
         var totalCount = await query.CountAsync();
         var totalPages = totalCount <= 0 ? 1 : (int)Math.Ceiling((double)totalCount / pageSize);
@@ -96,7 +116,8 @@ public class LogsController : Controller
             EventType = eventType,
             FromDate = fromDate,
             ToDate = toDate,
-            AvailableEventTypes = availableEventTypes
+            AvailableEventTypes = availableEventTypes,
+            CurrentSortOrder = sortOrder
         };
 
         return View(model);

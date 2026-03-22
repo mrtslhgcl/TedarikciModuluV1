@@ -1,0 +1,487 @@
+@model ProductCreateViewModel
+
+@{
+    ViewData["Title"] = "Yeni Ürün Ekle";
+    var kategoriler = (ViewBag.Kategoriler as List<HiandcoMvc.Models.TicimaxKategori>) ?? new();
+    var varyasyonGruplari = (ViewBag.VaryasyonGruplari as List<HiandcoMvc.Models.TicimaxVaryasyonGrup>) ?? new();
+    var kategoriError = ViewBag.KategoriError as string;
+    var varyasyonError = ViewBag.VaryasyonError as string;
+}
+
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Ürün Yönetimi</span>
+        <h2 class="page-title">Yeni Ürün Ekle</h2>
+        <p class="page-description">
+            Ürün bilgilerini doldurun ve en az bir varyasyon ekleyin. Ürünler pasif olarak eklenir.
+        </p>
+    </div>
+    <div class="page-shell-right">
+        <a asp-action="Index" class="btn btn-outline-brand btn-sm">← Listeye Dön</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(kategoriError))
+{
+    <div class="alert alert-warning">@kategoriError</div>
+}
+@if (!string.IsNullOrEmpty(varyasyonError))
+{
+    <div class="alert alert-warning">@varyasyonError</div>
+}
+
+<form asp-action="Create" method="post" id="productForm" class="needs-validation">
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <!-- Ürün Bilgileri -->
+    <section class="content-card mb-4">
+        <div class="table-card-header">
+            <h3>Ürün Bilgileri</h3>
+        </div>
+        <div class="p-3">
+            <div class="row">
+                <div class="col-md-12 mb-3">
+                    <label asp-for="UrunAdi" class="form-label">Ürün Adı *</label>
+                    <input asp-for="UrunAdi" class="form-control" placeholder="Ürün adını girin" />
+                    <span asp-validation-for="UrunAdi" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12 mb-3">
+                    <label asp-for="Aciklama" class="form-label">Açıklama *</label>
+                    <textarea asp-for="Aciklama" class="form-control" rows="4" placeholder="Ürün açıklamasını girin"></textarea>
+                    <span asp-validation-for="Aciklama" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="AnaKategoriID" class="form-label">Ana Kategori *</label>
+                    <select asp-for="AnaKategoriID" class="form-select" id="anaKategoriSelect">
+                        <option value="0">-- Kategori Seçin --</option>
+                        @foreach (var kat in kategoriler)
+                        {
+                            <option value="@kat.Id">@kat.Tanim</option>
+                        }
+                    </select>
+                    <span asp-validation-for="AnaKategoriID" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Ek Kategoriler</label>
+                    <select id="kategoriMultiSelect" class="form-select" multiple size="5">
+                        @foreach (var kat in kategoriler)
+                        {
+                            <option value="@kat.Id">@kat.Tanim</option>
+                        }
+                    </select>
+                    <small class="text-muted">Ctrl/Cmd basılı tutarak birden fazla seçebilirsiniz.</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ürün Resimleri -->
+    <section class="content-card mb-4">
+        <div class="table-card-header">
+            <h3>Ürün Resimleri</h3>
+            <p>Ürüne ait görselleri yükleyin. Desteklenen formatlar: JPG, PNG, GIF, WebP</p>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <input type="file" id="productImageUpload" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" multiple />
+                <small class="text-muted">Birden fazla dosya seçebilirsiniz.</small>
+            </div>
+            <div id="productImageProgress" class="mb-2" style="display:none;">
+                <div class="progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%">Yükleniyor...</div>
+                </div>
+            </div>
+            <div id="productImageList" class="d-flex flex-wrap gap-2"></div>
+        </div>
+    </section>
+
+    <!-- Varyasyonlar -->
+    <section class="content-card mb-4">
+        <div class="table-card-header">
+            <h3>Varyasyonlar</h3>
+            <p>En az bir varyasyon eklemeniz zorunludur.</p>
+        </div>
+        <div class="p-3">
+            <div id="varyasyonlarContainer"></div>
+            <button type="button" class="btn btn-outline-brand mt-3" onclick="addVaryasyon()">+ Varyasyon Ekle</button>
+        </div>
+    </section>
+
+    <!-- Hidden fields -->
+    <input type="hidden" asp-for="ResimLinkleriJson" id="resimLinkleriJson" />
+    <input type="hidden" asp-for="VaryasyonlarJson" id="varyasyonlarJson" />
+    @for (int i = 0; i < Model.KategoriIDleri.Count; i++)
+    {
+        <input type="hidden" name="KategoriIDleri[@i]" value="@Model.KategoriIDleri[i]" />
+    }
+
+    <div class="mt-4 mb-5">
+        <button type="submit" class="btn btn-dark-brand w-100 py-3 shadow-sm" onclick="return prepareSubmit()">
+            Ürünü Kaydet (Pasif Olarak)
+        </button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // ─── Data ───
+        const varyasyonGruplari = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(varyasyonGruplari));
+        let productImages = [];
+        let varyasyonCount = 0;
+
+        // ─── Image Upload ───
+        document.getElementById('productImageUpload').addEventListener('change', async function (e) {
+            const files = e.target.files;
+            if (!files.length) return;
+
+            const progress = document.getElementById('productImageProgress');
+            progress.style.display = 'block';
+
+            for (let i = 0; i < files.length; i++) {
+                const formData = new FormData();
+                formData.append('file', files[i]);
+
+                try {
+                    const response = await fetch('/ProductOperations/UploadImage', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        productImages.push(result.url);
+                        renderProductImages();
+                    } else {
+                        alert('Resim yüklenirken hata: ' + result.message);
+                    }
+                } catch (err) {
+                    alert('Resim yüklenirken hata oluştu.');
+                }
+            }
+
+            progress.style.display = 'none';
+            e.target.value = '';
+        });
+
+        function renderProductImages() {
+            const container = document.getElementById('productImageList');
+            container.innerHTML = '';
+            productImages.forEach((url, idx) => {
+                const div = document.createElement('div');
+                div.className = 'position-relative';
+                div.style.cssText = 'width:100px;height:100px;border:1px solid #ddd;border-radius:8px;overflow:hidden;';
+                div.innerHTML = `
+                    <img src="${url}" style="width:100%;height:100%;object-fit:cover;" />
+                    <button type="button" onclick="removeProductImage(${idx})"
+                        style="position:absolute;top:2px;right:2px;background:rgba(220,53,69,0.9);color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;line-height:22px;text-align:center;">✕</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function removeProductImage(idx) {
+            productImages.splice(idx, 1);
+            renderProductImages();
+        }
+
+        // ─── Varyasyonlar ───
+        function addVaryasyon() {
+            varyasyonCount++;
+            const idx = varyasyonCount;
+            const container = document.getElementById('varyasyonlarContainer');
+
+            // Build group options
+            let grupOptions = '<option value="">-- Özellik Grubu Seçin --</option>';
+            varyasyonGruplari.forEach(g => {
+                grupOptions += `<option value="${g.Id}" data-tanim="${g.Tanim}">${g.Tanim}</option>`;
+            });
+
+            const html = `
+            <div class="card mb-3" id="varyasyon_${idx}">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Varyasyon #${idx}</strong>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeVaryasyon(${idx})">Kaldır</button>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Barkod</label>
+                            <input type="text" class="form-control v-barkod" data-idx="${idx}" placeholder="Barkod" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Stok Kodu</label>
+                            <input type="text" class="form-control v-stokkodu" data-idx="${idx}" placeholder="Stok kodu" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Stok Adedi</label>
+                            <input type="number" class="form-control v-stokadedi" data-idx="${idx}" value="0" min="0" />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Satış Fiyatı (KDV Dahil) *</label>
+                            <input type="number" step="0.01" class="form-control v-satisfiyati" data-idx="${idx}" min="0.01" placeholder="0.00" />
+                            <small class="text-muted">Fiyatları KDV dahil olarak girin.</small>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">İndirimli Fiyat</label>
+                            <input type="number" step="0.01" class="form-control v-indirimlifyati" data-idx="${idx}" value="0" min="0" placeholder="0.00" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">KDV Oranı (%)</label>
+                            <input type="number" class="form-control v-kdvorani" data-idx="${idx}" value="20" min="0" max="100" />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Desi</label>
+                            <input type="number" step="0.01" class="form-control v-desi" data-idx="${idx}" value="0" min="0" />
+                            <small class="text-muted">Kargo kutu boyutu bilgisini girin. Kargo maliyet hesaplamasında kullanılır.</small>
+                        </div>
+                    </div>
+
+                    <!-- Özellikler -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Varyasyon Özellikleri</label>
+                        <div id="ozellikler_${idx}" class="mb-2"></div>
+                        <div class="d-flex gap-2 align-items-end">
+                            <div class="flex-grow-1">
+                                <select class="form-select ozellik-grup-select" id="ozellikGrupSelect_${idx}" onchange="onGrupChange(${idx})">
+                                    ${grupOptions}
+                                </select>
+                            </div>
+                            <div class="flex-grow-1">
+                                <select class="form-select" id="ozellikDegerSelect_${idx}">
+                                    <option value="">-- Önce grup seçin --</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn btn-outline-brand btn-sm" onclick="addOzellik(${idx})">Ekle</button>
+                        </div>
+                    </div>
+
+                    <!-- Varyasyon Resimleri -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Varyasyon Resimleri</label>
+                        <input type="file" class="form-control v-resim-upload" data-idx="${idx}"
+                               accept=".jpg,.jpeg,.png,.gif,.webp" multiple onchange="uploadVaryasyonResim(this, ${idx})" />
+                        <div id="vResimList_${idx}" class="d-flex flex-wrap gap-2 mt-2"></div>
+                    </div>
+                </div>
+            </div>`;
+
+            container.insertAdjacentHTML('beforeend', html);
+
+            // Initialize data storage
+            if (!window.varyasyonData) window.varyasyonData = {};
+            window.varyasyonData[idx] = { ozellikler: [], resimler: [] };
+        }
+
+        function removeVaryasyon(idx) {
+            const el = document.getElementById(`varyasyon_${idx}`);
+            if (el) el.remove();
+            if (window.varyasyonData) delete window.varyasyonData[idx];
+        }
+
+        function onGrupChange(idx) {
+            const grupSelect = document.getElementById(`ozellikGrupSelect_${idx}`);
+            const degerSelect = document.getElementById(`ozellikDegerSelect_${idx}`);
+            const grupId = parseInt(grupSelect.value);
+
+            degerSelect.innerHTML = '<option value="">-- Değer seçin --</option>';
+
+            if (!grupId) return;
+
+            const grup = varyasyonGruplari.find(g => g.Id === grupId);
+            if (grup && grup.Degerler) {
+                grup.Degerler.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d.Id;
+                    opt.textContent = d.Deger;
+                    opt.dataset.deger = d.Deger;
+                    degerSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function addOzellik(idx) {
+            const grupSelect = document.getElementById(`ozellikGrupSelect_${idx}`);
+            const degerSelect = document.getElementById(`ozellikDegerSelect_${idx}`);
+
+            const grupId = parseInt(grupSelect.value);
+            const degerId = parseInt(degerSelect.value);
+            if (!grupId || !degerId) {
+                alert('Lütfen bir grup ve değer seçin.');
+                return;
+            }
+
+            const grupTanim = grupSelect.options[grupSelect.selectedIndex].dataset.tanim;
+            const degerTanim = degerSelect.options[degerSelect.selectedIndex].dataset.deger;
+
+            const data = window.varyasyonData[idx];
+            data.ozellikler.push({ GrupId: grupId, GrupTanim: grupTanim, DegerId: degerId, DegerTanim: degerTanim });
+            renderOzellikler(idx);
+        }
+
+        function removeOzellik(idx, oIdx) {
+            window.varyasyonData[idx].ozellikler.splice(oIdx, 1);
+            renderOzellikler(idx);
+        }
+
+        function renderOzellikler(idx) {
+            const container = document.getElementById(`ozellikler_${idx}`);
+            const data = window.varyasyonData[idx];
+            container.innerHTML = '';
+            data.ozellikler.forEach((oz, oIdx) => {
+                container.innerHTML += `
+                    <span class="badge bg-brand-light text-dark me-1 mb-1 p-2">
+                        ${oz.GrupTanim}: ${oz.DegerTanim}
+                        <button type="button" onclick="removeOzellik(${idx}, ${oIdx})"
+                            style="background:none;border:none;color:#c00;font-weight:bold;cursor:pointer;margin-left:4px;">✕</button>
+                    </span>`;
+            });
+        }
+
+        // ─── Varyasyon Resim Upload ───
+        async function uploadVaryasyonResim(input, idx) {
+            const files = input.files;
+            if (!files.length) return;
+
+            for (let i = 0; i < files.length; i++) {
+                const formData = new FormData();
+                formData.append('file', files[i]);
+
+                try {
+                    const response = await fetch('/ProductOperations/UploadImage', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        window.varyasyonData[idx].resimler.push(result.url);
+                        renderVaryasyonResimler(idx);
+                    } else {
+                        alert('Resim yüklenirken hata: ' + result.message);
+                    }
+                } catch (err) {
+                    alert('Resim yüklenirken hata oluştu.');
+                }
+            }
+            input.value = '';
+        }
+
+        function removeVaryasyonResim(idx, rIdx) {
+            window.varyasyonData[idx].resimler.splice(rIdx, 1);
+            renderVaryasyonResimler(idx);
+        }
+
+        function renderVaryasyonResimler(idx) {
+            const container = document.getElementById(`vResimList_${idx}`);
+            const data = window.varyasyonData[idx];
+            container.innerHTML = '';
+            data.resimler.forEach((url, rIdx) => {
+                container.innerHTML += `
+                    <div class="position-relative" style="width:80px;height:80px;border:1px solid #ddd;border-radius:6px;overflow:hidden;">
+                        <img src="${url}" style="width:100%;height:100%;object-fit:cover;" />
+                        <button type="button" onclick="removeVaryasyonResim(${idx}, ${rIdx})"
+                            style="position:absolute;top:1px;right:1px;background:rgba(220,53,69,0.9);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:10px;cursor:pointer;line-height:18px;text-align:center;">✕</button>
+                    </div>`;
+            });
+        }
+
+        // ─── Submit ───
+        function prepareSubmit() {
+            // Collect product images
+            document.getElementById('resimLinkleriJson').value = JSON.stringify(productImages);
+
+            // Collect kategori IDs
+            const kategoriSelect = document.getElementById('kategoriMultiSelect');
+            const existingKategoriInputs = document.querySelectorAll('input[name^="KategoriIDleri"]');
+            existingKategoriInputs.forEach(i => i.remove());
+
+            const selectedKategoriler = Array.from(kategoriSelect.selectedOptions).map(o => o.value);
+            // Also add AnaKategoriID if not already in list
+            const anaKatId = document.getElementById('anaKategoriSelect').value;
+            if (anaKatId && !selectedKategoriler.includes(anaKatId)) {
+                selectedKategoriler.unshift(anaKatId);
+            }
+
+            selectedKategoriler.forEach((id, i) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = `KategoriIDleri[${i}]`;
+                input.value = id;
+                document.getElementById('productForm').appendChild(input);
+            });
+
+            // Collect varyasyonlar
+            const varyasyonlar = [];
+            if (!window.varyasyonData || Object.keys(window.varyasyonData).length === 0) {
+                alert('En az bir varyasyon eklemelisiniz.');
+                return false;
+            }
+
+            for (const idx in window.varyasyonData) {
+                const card = document.getElementById(`varyasyon_${idx}`);
+                if (!card) continue;
+
+                const barkod = card.querySelector('.v-barkod')?.value || '';
+                const stokKodu = card.querySelector('.v-stokkodu')?.value || '';
+                const stokAdedi = parseInt(card.querySelector('.v-stokadedi')?.value) || 0;
+                const satisFiyati = parseFloat(card.querySelector('.v-satisfiyati')?.value) || 0;
+                const indirimliFiyati = parseFloat(card.querySelector('.v-indirimlifyati')?.value) || 0;
+                const kdvOrani = parseInt(card.querySelector('.v-kdvorani')?.value) || 20;
+                const desi = parseFloat(card.querySelector('.v-desi')?.value) || 0;
+
+                if (satisFiyati <= 0) {
+                    alert(`Varyasyon #${idx}: Satış fiyatı zorunludur.`);
+                    return false;
+                }
+
+                varyasyonlar.push({
+                    Barkod: barkod,
+                    StokKodu: stokKodu,
+                    StokAdedi: stokAdedi,
+                    SatisFiyati: satisFiyati,
+                    IndirimliFiyati: indirimliFiyati,
+                    KdvOrani: kdvOrani,
+                    Desi: desi,
+                    OzelliklerJson: JSON.stringify(window.varyasyonData[idx].ozellikler),
+                    VaryasyonResimlerJson: JSON.stringify(window.varyasyonData[idx].resimler)
+                });
+            }
+
+            document.getElementById('varyasyonlarJson').value = JSON.stringify(varyasyonlar);
+            return true;
+        }
+
+        // Auto-add first varyasyon
+        addVaryasyon();
+
+        // Pre-populate if model has existing data
+        @if (Model.ResimLinkleriJson != "[]" && Model.ResimLinkleriJson != null)
+        {
+            <text>
+            try {
+                productImages = JSON.parse('@Html.Raw(Model.ResimLinkleriJson)');
+                renderProductImages();
+            } catch(e) {}
+            </text>
+        }
+    </script>
+}
+
+@section Styles {
+    <style>
+        .bg-brand-light { background: rgba(var(--brand-rgb, 45,45,45), 0.1); }
+        .page-shell { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+        .page-shell-right { flex-shrink: 0; }
+    </style>
+}

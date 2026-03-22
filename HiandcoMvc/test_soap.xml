@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:dat="http://schemas.datacontract.org/2004/07/">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <tem:SelectUrun>
+         <tem:uyeKodu>HYNNC821NKL3</tem:uyeKodu>
+         <tem:filtre>
+            <dat:Aktif>-1</dat:Aktif>
+         </tem:filtre>
+         <tem:sayfalama>
+            <dat:BaslangicIndex>0</dat:BaslangicIndex>
+            <dat:KayitSayisi>5</dat:KayitSayisi>
+            <dat:SiralamaDegeri>Id</dat:SiralamaDegeri>
+            <dat:SiralamaYonu>Desc</dat:SiralamaYonu>
+         </tem:sayfalama>
+      </tem:SelectUrun>
+   </soapenv:Body>
+</soapenv:Envelope>

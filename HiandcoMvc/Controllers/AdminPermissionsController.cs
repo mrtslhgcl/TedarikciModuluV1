@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HiandcoMvc.Controllers;
 
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Policy = "Permissions.Manage")]
 public class AdminPermissionsController : Controller
 {
     private readonly AppDbContext _dbContext;
@@ -19,20 +19,31 @@ public class AdminPermissionsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(int page = 1, int pageSize = 25)
+    public async Task<IActionResult> Index(int page = 1, int pageSize = 25, string? sortOrder = null)
     {
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 200) pageSize = 25;
 
         HttpContext.Items["AuditSuccess"] = true;
-        HttpContext.Items["AuditEventType"] = AuditEventTypes.PermissionManagementViewed;
+        // Get view logları atlandı
         HttpContext.Items["AuditMessage"] = "Admin yetki yönetimi ekranını görüntüledi.";
 
         var totalCount = await _dbContext.Permissions.CountAsync();
 
-        var permissions = await _dbContext.Permissions
-            .AsNoTracking()
-            .OrderBy(x => x.Key)
+        var query = _dbContext.Permissions.AsNoTracking();
+
+        query = sortOrder switch
+        {
+            "name_desc" => query.OrderByDescending(x => x.Name),
+            "name_asc" => query.OrderBy(x => x.Name),
+            "key_desc" => query.OrderByDescending(x => x.Key),
+            "key_asc" => query.OrderBy(x => x.Key),
+            "date_asc" => query.OrderBy(x => x.CreatedAtUtc),
+            "date_desc" => query.OrderByDescending(x => x.CreatedAtUtc),
+            _ => query.OrderBy(x => x.Key), // Default: key_asc
+        };
+
+        var permissions = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -59,7 +70,8 @@ public class AdminPermissionsController : Controller
             Permissions = permissionList,
             Page = page,
             PageSize = pageSize,
-            TotalCount = totalCount
+            TotalCount = totalCount,
+            CurrentSortOrder = sortOrder
         };
 
         return View(model);

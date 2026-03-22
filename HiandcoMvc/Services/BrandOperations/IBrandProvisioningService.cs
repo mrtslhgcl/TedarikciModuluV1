@@ -9,4 +9,8 @@ public interface IBrandProvisioningService
         int? createdByUserId,
         string? createdByUserName,
         CancellationToken cancellationToken = default);
+
+    Task DeprovisionAsync(
+        int onboardingRecordId,
+        CancellationToken cancellationToken = default);
 }

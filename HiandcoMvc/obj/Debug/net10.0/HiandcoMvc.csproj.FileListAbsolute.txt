@@ -129,7 +129,6 @@ C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Deb
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\obj\Debug\net10.0\HiandcoMvc.csproj.AssemblyReference.cache
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\obj\Debug\net10.0\HiandcoMvc.csproj.Up2Date
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\obj\Debug\net10.0\HiandcoMvc.sourcelink.json
-C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\obj\Debug\net10.0\compressed\wymse9ih0e-{0}-ucdepiv1e1-ucdepiv1e1.gz
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\System.ServiceModel.Http.dll
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\System.ServiceModel.Primitives.dll
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\cs\System.ServiceModel.Http.resources.dll
@@ -158,3 +157,4 @@ C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Deb
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\tr\System.ServiceModel.Primitives.resources.dll
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\zh-Hans\System.ServiceModel.Primitives.resources.dll
 C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\bin\Debug\net10.0\zh-Hant\System.ServiceModel.Primitives.resources.dll
+C:\Users\murat\OneDrive\Desktop\Hiandco APP\VsDotnet Kurulumu\HiandcoMvc\obj\Debug\net10.0\compressed\wymse9ih0e-{0}-rf6tw1n7qw-rf6tw1n7qw.gz

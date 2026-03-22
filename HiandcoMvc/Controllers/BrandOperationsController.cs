@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HiandcoMvc.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = "Brands.Manage")]
 public class BrandOperationsController : Controller
 {
     private readonly AppDbContext _dbContext;
@@ -24,12 +24,13 @@ public class BrandOperationsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(CancellationToken cancellationToken, string? sortOrder = null)
     {
         var viewModel = new BrandOperationsIndexViewModel
         {
             Form = new BrandOperationsCreateViewModel(),
-            RecentRecords = await LoadRecentRecordsAsync(cancellationToken)
+            Brands = await LoadBrandsAsync(sortOrder, cancellationToken),
+            CurrentSortOrder = sortOrder
         };
 
         return View(viewModel);
@@ -47,7 +48,7 @@ public class BrandOperationsController : Controller
             HttpContext.Items["AuditEventType"] = AuditEventTypes.SupplierOnboardingFailed;
             HttpContext.Items["AuditMessage"] = "Brand operation form validation failed.";
 
-            viewModel.RecentRecords = await LoadRecentRecordsAsync(cancellationToken);
+            viewModel.Brands = await LoadBrandsAsync(null, cancellationToken);
             return View(viewModel);
         }
 
@@ -93,18 +94,71 @@ public class BrandOperationsController : Controller
             HttpContext.Items["AuditMessage"] =
                 $"Brand provisioning failed. Brand: {viewModel.Form.BrandName}. Error: {ex.Message}";
 
-            viewModel.RecentRecords = await LoadRecentRecordsAsync(cancellationToken);
+            viewModel.Brands = await LoadBrandsAsync(null, cancellationToken);
             return View(viewModel);
         }
     }
 
-    private async Task<List<SupplierOnboardingRecord>> LoadRecentRecordsAsync(CancellationToken cancellationToken)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
-        return await _dbContext.SupplierOnboardingRecords
+        var record = await _dbContext.SupplierOnboardingRecords
             .AsNoTracking()
-            .OrderByDescending(x => x.CreatedAtUtc)
-            .Take(50)
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (record is null)
+        {
+            TempData["ErrorMessage"] = "Marka kaydı bulunamadı.";
+            HttpContext.Items["AuditSuccess"] = false;
+            HttpContext.Items["AuditEventType"] = AuditEventTypes.BrandDeleteFailed;
+            HttpContext.Items["AuditMessage"] = $"Marka silme başarısız. Kayıt bulunamadı (Id: {id}).";
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            await _brandProvisioningService.DeprovisionAsync(id, cancellationToken);
+
+            TempData["SuccessMessage"] = $"'{record.BrandName}' markası, Ticimax kaydları ve lokal kullanıcısı başarıyla silindi.";
+            HttpContext.Items["AuditSuccess"] = true;
+            HttpContext.Items["AuditEventType"] = AuditEventTypes.BrandDeleteSuccess;
+            HttpContext.Items["AuditMessage"] =
+                $"Brand deprovisioned. Brand: {record.BrandName}, " +
+                $"TicimaxBrandId: {record.TicimaxBrandId}, " +
+                $"TicimaxSupplierId: {record.TicimaxSupplierId}, " +
+                $"LocalUser: {record.LocalUserName}";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = $"Marka silinirken hata oluştu: {ex.Message}";
+            HttpContext.Items["AuditSuccess"] = false;
+            HttpContext.Items["AuditEventType"] = AuditEventTypes.BrandDeleteFailed;
+            HttpContext.Items["AuditMessage"] =
+                $"Brand deprovision failed. Brand: {record.BrandName}. Error: {ex.Message}";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<List<SupplierOnboardingRecord>> LoadBrandsAsync(string? sortOrder, CancellationToken cancellationToken)
+    {
+        var query = _dbContext.SupplierOnboardingRecords
+            .AsNoTracking()
+            .Where(x => x.Status == "Success");
+
+        query = sortOrder switch
+        {
+            "name_desc" => query.OrderByDescending(x => x.BrandName),
+            "name_asc" => query.OrderBy(x => x.BrandName),
+            "contact_desc" => query.OrderByDescending(x => x.ContactFirstName),
+            "contact_asc" => query.OrderBy(x => x.ContactFirstName),
+            "date_asc" => query.OrderBy(x => x.CreatedAtUtc),
+            "date_desc" => query.OrderByDescending(x => x.CreatedAtUtc),
+            _ => query.OrderByDescending(x => x.CreatedAtUtc), // Default: date_desc
+        };
+
+        return await query.ToListAsync(cancellationToken);
     }
 
     private int? TryGetCurrentUserId()

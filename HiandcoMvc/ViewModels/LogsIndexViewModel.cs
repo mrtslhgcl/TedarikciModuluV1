@@ -16,6 +16,8 @@ public class LogsIndexViewModel
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
 
+    public string? CurrentSortOrder { get; set; }
+
     public int TotalPages => TotalCount <= 0 ? 1 : (int)Math.Ceiling((double)TotalCount / PageSize);
     public int StartRow => TotalCount == 0 ? 0 : ((Page - 1) * PageSize) + 1;
     public int EndRow => Math.Min(Page * PageSize, TotalCount);

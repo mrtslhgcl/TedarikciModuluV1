@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using HiandcoMvc.Services.BrandOperations;
+using HiandcoMvc.Services.ProductOperations;
 using HiandcoMvc.Services.Security;
 using HiandcoMvc.Services.Ticimax;
 
@@ -24,9 +25,14 @@ builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>
 // Brand operations / Ticimax
 builder.Services.Configure<TicimaxOptions>(
     builder.Configuration.GetSection(TicimaxOptions.SectionName));
-builder.Services.AddScoped<ITicimaxProvisioningGateway, TicimaxProvisioningGateway>();
+builder.Services.AddHttpClient<ITicimaxProvisioningGateway, TicimaxProvisioningGateway>();
 builder.Services.AddSingleton<ITemporaryPasswordGenerator, TemporaryPasswordGenerator>();
 builder.Services.AddScoped<IBrandProvisioningService, BrandProvisioningService>();
+
+// Product operations
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IImageUploadService, ImageUploadService>();
+builder.Services.AddHttpContextAccessor();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -78,6 +84,21 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AppRoles.Admin));
+    
+    options.AddPolicy("Audit.View", policy => policy.RequireAssertion(context => 
+        context.User.IsInRole(AppRoles.Admin) || context.User.HasClaim("Permission", "AUDIT.VIEW")));
+        
+    options.AddPolicy("Users.Manage", policy => policy.RequireAssertion(context => 
+        context.User.IsInRole(AppRoles.Admin) || context.User.HasClaim("Permission", "USERS.MANAGE")));
+        
+    options.AddPolicy("Permissions.Manage", policy => policy.RequireAssertion(context => 
+        context.User.IsInRole(AppRoles.Admin) || context.User.HasClaim("Permission", "PERMISSIONS.MANAGE")));
+        
+    options.AddPolicy("Brands.Manage", policy => policy.RequireAssertion(context => 
+        context.User.IsInRole(AppRoles.Admin) || context.User.HasClaim("Permission", "BRANDS.MANAGE")));
+        
+    options.AddPolicy("Products.Manage", policy => policy.RequireAssertion(context => 
+        context.User.IsInRole(AppRoles.Admin) || context.User.HasClaim("Permission", "PRODUCTS.MANAGE")));
 });
 
 builder.Services.AddControllersWithViews(options =>
@@ -121,10 +142,20 @@ static async Task EnsureDatabaseAndSeedAdminAsync(IServiceProvider services)
     await EnsureAuditLogsColumnsAsync(dbContext);
     await EnsurePermissionTablesAndSeedAsync(dbContext);
     await EnsureSupplierOnboardingRecordsTableAsync(dbContext);
+    await EnsureProductsTableAsync(dbContext);
+    await EnsureHiandcoCollectiveSeedAsync(dbContext, services);
 
     await dbContext.Database.ExecuteSqlRawAsync(
         "UPDATE \"Users\" SET \"Role\" = {0} WHERE lower(\"UserName\") = 'admin'",
         AppRoles.Admin);
+
+    // Migrate legacy Supplier roles to User
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "UPDATE \"Users\" SET \"Role\" = 'User' WHERE \"Role\" = 'Supplier'");
+
+    // Clean up any Supplier role-permission mappings
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "DELETE FROM \"RolePermissions\" WHERE \"Role\" = 'Supplier'");
 }
 
 static async Task EnsureUsersRoleColumnExistsAsync(AppDbContext dbContext)
@@ -242,7 +273,9 @@ static async Task EnsurePermissionTablesAndSeedAsync(AppDbContext dbContext)
     {
         new { Key = "AUDIT.VIEW", Name = "Audit log görüntüleme", Description = "Sistem log kayıtlarını görüntüleyebilir." },
         new { Key = "USERS.MANAGE", Name = "Kullanıcı yönetimi", Description = "Kullanıcı rolleri üzerinde değişiklik yapabilir." },
-        new { Key = "PERMISSIONS.MANAGE", Name = "Yetki yönetimi", Description = "Yetki tanımı ve role-yetki ataması düzenleyebilir." }
+        new { Key = "PERMISSIONS.MANAGE", Name = "Yetki yönetimi", Description = "Yetki tanımı ve role-yetki ataması düzenleyebilir." },
+        new { Key = "BRANDS.MANAGE", Name = "Marka yönetimi", Description = "Marka işlemleri sayfasını görüntüler ve Ticimax entegrasyonlarını yönetir." },
+        new { Key = "PRODUCTS.MANAGE", Name = "Ürün yönetimi", Description = "Ürün ekleme, düzenleme, silme ve listeleme işlemlerini yönetir." }
     };
 
     foreach (var permission in basePermissions)
@@ -261,6 +294,17 @@ static async Task EnsurePermissionTablesAndSeedAsync(AppDbContext dbContext)
     }
 
     await dbContext.SaveChangesAsync();
+
+    // Remove any manually added testing permissions that shouldn't persist
+    var invalidPermissions = await dbContext.Permissions
+        .Where(x => x.Key == "BRAND.VIEW")
+        .ToListAsync();
+
+    if (invalidPermissions.Count > 0)
+    {
+        dbContext.Permissions.RemoveRange(invalidPermissions);
+        await dbContext.SaveChangesAsync();
+    }
 
     var allPermissionIds = await dbContext.Permissions.Select(x => x.Id).ToListAsync();
     var adminAssignedPermissionIds = await dbContext.RolePermissions
@@ -315,6 +359,90 @@ static async Task EnsureSupplierOnboardingRecordsTableAsync(AppDbContext dbConte
 
     await dbContext.Database.ExecuteSqlRawAsync(
         "CREATE INDEX IF NOT EXISTS \"IX_SupplierOnboardingRecords_CreatedAtUtc\" ON \"SupplierOnboardingRecords\" (\"CreatedAtUtc\");");
+}
+
+static async Task EnsureProductsTableAsync(AppDbContext dbContext)
+{
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE TABLE IF NOT EXISTS "Products" (
+            "Id"                  INTEGER NOT NULL CONSTRAINT "PK_Products" PRIMARY KEY AUTOINCREMENT,
+            "UrunAdi"             TEXT NOT NULL,
+            "Aciklama"            TEXT NOT NULL DEFAULT '',
+            "AnaKategoriID"       INTEGER NOT NULL DEFAULT 0,
+            "AnaKategoriAdi"      TEXT NOT NULL DEFAULT '',
+            "KategoriIDleri"      TEXT NOT NULL DEFAULT '[]',
+            "MarkaID"             INTEGER NOT NULL DEFAULT 0,
+            "TedarikciID"         INTEGER NOT NULL DEFAULT 0,
+            "Resimler"            TEXT NOT NULL DEFAULT '[]',
+            "UrunSayfaAdresi"     TEXT NOT NULL DEFAULT '',
+            "VaryasyonlarJson"    TEXT NOT NULL DEFAULT '[]',
+            "TicimaxUrunKartiID"  INTEGER NULL,
+            "Aktif"               INTEGER NOT NULL DEFAULT 0,
+            "Status"              TEXT NOT NULL DEFAULT 'Pending',
+            "ErrorMessage"        TEXT NULL,
+            "CreatedByUserId"     INTEGER NULL,
+            "CreatedByUserName"   TEXT NULL,
+            "CreatedAtUtc"        TEXT NOT NULL,
+            "UpdatedAtUtc"        TEXT NOT NULL
+        );
+        """);
+
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_Products_UrunAdi\" ON \"Products\" (\"UrunAdi\");");
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Products_UrunSayfaAdresi\" ON \"Products\" (\"UrunSayfaAdresi\");");
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_Products_TedarikciID\" ON \"Products\" (\"TedarikciID\");");
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_Products_Status\" ON \"Products\" (\"Status\");");
+    await dbContext.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS \"IX_Products_CreatedAtUtc\" ON \"Products\" (\"CreatedAtUtc\");");
+}
+
+static async Task EnsureHiandcoCollectiveSeedAsync(AppDbContext dbContext, IServiceProvider services)
+{
+    var passwordHasher = services.GetRequiredService<IPasswordHasher<AppUser>>();
+
+    // 1. Ensure User (hiandco / info@hiandco.co)
+    var user = await dbContext.Users.FirstOrDefaultAsync(x => x.Email == "info@hiandco.co");
+    if (user == null)
+    {
+        user = new AppUser
+        {
+            UserName = "hiandco",
+            Email = "info@hiandco.co",
+            Role = AppRoles.User,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        // Default password for the main office account
+        user.PasswordHash = passwordHasher.HashPassword(user, "Hiandco123!");
+        dbContext.Users.Add(user);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // 2. Ensure Onboarding Record (Ticimax ID 107 / 84)
+    var hasRecord = await dbContext.SupplierOnboardingRecords
+        .AnyAsync(x => x.BrandName == "Hiandco Collective" || x.TicimaxBrandId == 107);
+    
+    if (!hasRecord)
+    {
+        dbContext.SupplierOnboardingRecords.Add(new SupplierOnboardingRecord
+        {
+            BrandName = "Hiandco Collective",
+            ContactEmail = "info@hiandco.co",
+            ContactFirstName = "Murat",
+            ContactLastName = "Güçlü",
+            TicimaxBrandId = 107,
+            TicimaxSupplierId = 84,
+            LocalUserId = user.Id,
+            LocalUserName = user.UserName,
+            Status = "Success",
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow
+        });
+        await dbContext.SaveChangesAsync();
+    }
 }
 
 static bool ShouldIgnoreSecurityAuditPath(PathString path)

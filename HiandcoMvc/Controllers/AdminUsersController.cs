@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HiandcoMvc.Controllers;
 
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Policy = "Users.Manage")]
 public class AdminUsersController : Controller
 {
     private readonly AppDbContext _dbContext;
@@ -22,20 +22,32 @@ public class AdminUsersController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(int page = 1, int pageSize = 25)
+    public async Task<IActionResult> Index(int page = 1, int pageSize = 25, string? sortOrder = null)
     {
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 200) pageSize = 25;
 
         HttpContext.Items["AuditSuccess"] = true;
-        HttpContext.Items["AuditEventType"] = AuditEventTypes.UserManagementViewed;
+        // Sadece başarılı işlem loglanacak
         HttpContext.Items["AuditMessage"] = "Admin kullanıcı yönetimi ekranını görüntüledi.";
 
         var totalCount = await _dbContext.Users.CountAsync();
 
-        var users = await _dbContext.Users
-            .AsNoTracking()
-            .OrderByDescending(x => x.CreatedAtUtc)
+        var query = _dbContext.Users.AsNoTracking();
+
+        query = sortOrder switch
+        {
+            "name_desc" => query.OrderByDescending(x => x.UserName),
+            "name_asc" => query.OrderBy(x => x.UserName),
+            "email_desc" => query.OrderByDescending(x => x.Email),
+            "email_asc" => query.OrderBy(x => x.Email),
+            "role_desc" => query.OrderByDescending(x => x.Role),
+            "role_asc" => query.OrderBy(x => x.Role),
+            "date_asc" => query.OrderBy(x => x.CreatedAtUtc),
+            _ => query.OrderByDescending(x => x.CreatedAtUtc), // date_desc (default)
+        };
+
+        var users = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(x => new AdminUserViewModel
@@ -54,7 +66,8 @@ public class AdminUsersController : Controller
             Users = users,
             Page = page,
             PageSize = pageSize,
-            TotalCount = totalCount
+            TotalCount = totalCount,
+            CurrentSortOrder = sortOrder
         };
 
         return View(model);

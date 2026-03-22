@@ -96,7 +96,11 @@ textarea {
     justify-content: center;
     box-shadow: var(--shadow-md);
 }
-
+.brand-mark img {
+    width: 65%;
+    height: 65%;
+    object-fit: contain;
+}
 .brand-copy {
     display: flex;
     flex-direction: column;
@@ -594,8 +598,9 @@ textarea {
 }
 
 .btn-dark-brand:hover {
-    opacity: 0.92;
-    color: #fff;
+    background: var(--brand);
+    color: #181818;
+    opacity: 1;
 }
 
 .btn-light-brand {

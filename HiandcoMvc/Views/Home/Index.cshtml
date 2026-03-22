@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Dashboard";
 }
 
@@ -14,7 +14,7 @@
     <div class="page-actions">
         @if (User.IsInRole(AppRoles.Admin))
         {
-            <a asp-controller="Logs" asp-action="Index" class="btn btn-dark-brand">Audit Loglarını Aç</a>
+            <a asp-controller="Logs" asp-action="Index" class="btn btn-dark-brand">Log Kayıtlarını Aç</a>
         }
         <a asp-controller="Home" asp-action="Privacy" class="btn btn-light-brand">Politikaları Gör</a>
     </div>

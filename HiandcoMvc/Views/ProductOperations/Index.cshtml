@@ -1,0 +1,193 @@
+@model ProductIndexViewModel
+
+@{
+    ViewData["Title"] = "Ürün Yönetimi";
+
+    string GetSortIcon(string? sortOrder, string ascVal, string descVal)
+    {
+        if (sortOrder == ascVal) return "↑";
+        if (sortOrder == descVal) return "↓";
+        return "↕";
+    }
+}
+
+<div class="page-shell">
+    <div class="page-shell-left">
+        <span class="page-eyebrow">Yönetim</span>
+        <h2 class="page-title">Ürün Yönetimi</h2>
+        <p class="page-description">
+            Ürün ekleme, düzenleme, silme işlemlerini buradan gerçekleştirin. Ürünler her zaman pasif olarak eklenir.
+        </p>
+    </div>
+    <div class="page-shell-right d-flex gap-2">
+        <form asp-action="SyncProducts" method="post" onsubmit="return confirm('Mevcut ürünleri Ticimax\'ten senkronize etmek istediğinize emin misiniz?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-brand">
+                <i class="bi bi-arrow-repeat"></i> Ticimax'ten Eşitle
+            </button>
+        </form>
+        <a asp-action="Create" class="btn btn-dark-brand">+ Yeni Ürün Ekle</a>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<section class="content-card table-card mt-4">
+    <div class="table-card-header">
+        <h3>Ürünlerim</h3>
+        <p>Sisteme eklediğiniz ürünler aşağıda listelenmektedir.</p>
+    </div>
+
+    <form asp-action="Index" method="get" class="p-3 d-flex gap-2 align-items-end">
+        <div class="flex-grow-1">
+            <input type="text" name="searchTerm" value="@Model.SearchTerm" class="form-control"
+                   placeholder="Ürün adı ile ara..." />
+        </div>
+        <button type="submit" class="btn btn-outline-brand btn-sm">Ara</button>
+        @if (!string.IsNullOrWhiteSpace(Model.SearchTerm))
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Temizle</a>
+        }
+    </form>
+
+    @if (!Model.Products.Any())
+    {
+        <div class="empty-state">Henüz eklenmiş ürün bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-modern align-middle">
+                <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Resim</th>
+                            <th>
+                                <a asp-action="Index"
+                                   asp-route-sortOrder="@(Model.CurrentSortOrder == "name_asc" ? "name_desc" : "name_asc")"
+                                   asp-route-searchTerm="@Model.SearchTerm"
+                                   class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                    Ürün Adı <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "name_asc", "name_desc")</span>
+                                </a>
+                            </th>
+                            <th>Ana Kategori</th>
+                            <th>Durum</th>
+                            <th>Ticimax ID</th>
+                            <th>
+                                <a asp-action="Index"
+                                   asp-route-sortOrder="@(Model.CurrentSortOrder == "date_asc" ? "date_desc" : "date_asc")"
+                                   asp-route-searchTerm="@Model.SearchTerm"
+                                   class="text-decoration-none text-dark d-flex align-items-center gap-1">
+                                    Tarih <span class="text-muted small">@GetSortIcon(Model.CurrentSortOrder, "date_asc", "date_desc")</span>
+                                </a>
+                            </th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model.Products)
+                        {
+                            var resimler = System.Text.Json.JsonSerializer.Deserialize<List<string>>(product.Resimler ?? "[]") ?? new List<string>();
+                            var firstResim = resimler.FirstOrDefault();
+
+                            <tr>
+                                <td>@product.Id</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(firstResim))
+                                    {
+                                        <img src="@firstResim" alt="@product.UrunAdi" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px; border: 1px solid #eee;" />
+                                    }
+                                    else
+                                    {
+                                        <div style="width: 50px; height: 50px; background: #f8f9fa; border-radius: 4px; display: flex; align-items: center; justify-content: center; border: 1px solid #eee;">
+                                            <i class="bi bi-image text-muted"></i>
+                                        </div>
+                                    }
+                                </td>
+                                <td><strong>@product.UrunAdi</strong></td>
+                                <td><span class="text-muted">@(string.IsNullOrEmpty(product.AnaKategoriAdi) ? "Belirtilmemiş" : product.AnaKategoriAdi)</span></td>
+                                <td>
+                                    @if (product.Status == "Success")
+                                    {
+                                        <span class="badge bg-success">Başarılı</span>
+                                    }
+                                    else if (product.Status == "Failed")
+                                    {
+                                        <span class="badge bg-danger" title="@product.ErrorMessage">Hatalı</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Beklemede</span>
+                                    }
+
+                                    @if (!product.Aktif)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Pasif</span>
+                                    }
+                                </td>
+                                <td>@(product.TicimaxUrunKartiID?.ToString() ?? "—")</td>
+                                <td><small>@product.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</small></td>
+                                <td class="text-end">
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <a asp-action="Edit" asp-route-id="@product.Id"
+                                           class="btn btn-sm btn-outline-brand">Düzenle</a>
+                                        <form asp-action="Delete" asp-route-id="@product.Id" method="post"
+                                              onsubmit="return confirm('@product.UrunAdi ürününü silmek istediğinize emin misiniz?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-card-footer d-flex justify-content-between align-items-center p-3 border-top">
+                <div class="text-muted small">
+                    Toplam <strong>@Model.TotalItems</strong> üründen <strong>@Model.Products.Count</strong> tanesi gösteriliyor.
+                </div>
+                
+                @if (Model.TotalPages > 1)
+                {
+                    <nav>
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item @(!Model.HasPreviousPage ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" 
+                                   asp-route-page="@(Model.CurrentPage - 1)" 
+                                   asp-route-sortOrder="@Model.CurrentSortOrder" 
+                                   asp-route-searchTerm="@Model.SearchTerm">Önceki</a>
+                            </li>
+                            
+                            @for (int i = 1; i <= Model.TotalPages; i++)
+                            {
+                                <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                    <a class="page-link @(i == Model.CurrentPage ? "bg-brand border-brand" : "")" 
+                                       asp-action="Index" asp-route-page="@i" 
+                                       asp-route-sortOrder="@Model.CurrentSortOrder" 
+                                       asp-route-searchTerm="@Model.SearchTerm">@i</a>
+                                </li>
+                            }
+                            
+                            <li class="page-item @(!Model.HasNextPage ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" 
+                                   asp-route-page="@(Model.CurrentPage + 1)" 
+                                   asp-route-sortOrder="@Model.CurrentSortOrder" 
+                                   asp-route-searchTerm="@Model.SearchTerm">Sonraki</a>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+            </div>
+        }
+    </section>
+</div>

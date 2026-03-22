@@ -1,4 +1,4 @@
-﻿@{
+@{
     var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
     var pageTitle = ViewData["Title"]?.ToString() ?? "Dashboard";
@@ -17,6 +17,7 @@
 
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="icon" href="https://static.ticimax.cloud/66371/Uploads/Images/favicon.ico" type="image/x-icon" />
 
     @RenderSection("Styles", required: false)
 </head>
@@ -41,7 +42,9 @@
 
             <main class="auth-panel">
                 <a asp-controller="Home" asp-action="Index" class="brand-block brand-block-auth">
-                    <div class="brand-mark">H</div>
+                    <div class="brand-mark">
+                        <img src="https://static.ticimax.cloud/66371/Uploads/Images/favicon.ico" alt="Hiandco" />
+                    </div>
                     <div class="brand-copy">
                         <span class="brand-title">Hiandco</span>
                         <span class="brand-subtitle">Supplier Panel</span>
@@ -58,7 +61,9 @@
             <aside class="app-sidebar">
                 <div class="sidebar-top">
                     <a asp-controller="Home" asp-action="Index" class="brand-block">
-                        <div class="brand-mark">H</div>
+                        <div class="brand-mark">
+                        <img src="https://static.ticimax.cloud/66371/Uploads/Images/favicon.ico" alt="Hiandco" />
+                    </div>
                         <div class="brand-copy">
                             <span class="brand-title">Hiandco</span>
                             <span class="brand-subtitle">Supplier Panel</span>
@@ -83,30 +88,59 @@
                         <span>Politikalar</span>
                     </a>
 
-                    @if (isAdmin)
+                    @{
+                        var canManageUsers = isAdmin || User.HasClaim("Permission", "USERS.MANAGE");
+                        var canManagePermissions = isAdmin || User.HasClaim("Permission", "PERMISSIONS.MANAGE");
+                        var canViewLogs = isAdmin || User.HasClaim("Permission", "AUDIT.VIEW");
+                        var canManageBrands = isAdmin || User.HasClaim("Permission", "BRANDS.MANAGE");
+                    }
+
+                    @if (canManageUsers)
                     {
                         <a class="sidebar-link @(currentController == "AdminUsers" ? "active" : "")"
                            asp-controller="AdminUsers"
                            asp-action="Index">
                             <span>Kullanıcı Yönetimi</span>
                         </a>
+                    }
 
+                    @if (canManagePermissions)
+                    {
                         <a class="sidebar-link @(currentController == "AdminPermissions" ? "active" : "")"
                            asp-controller="AdminPermissions"
                            asp-action="Index">
                             <span>Yetki Yönetimi</span>
                         </a>
+                    }
 
+                    @if (canViewLogs)
+                    {
                         <a class="sidebar-link @(currentController == "Logs" ? "active" : "")"
                            asp-controller="Logs"
                            asp-action="Index">
-                            <span>Audit Logları</span>
+                            <span>Log Kayıtları</span>
                         </a>
+                    }
 
+                    @if (canManageBrands)
+                    {
                         <a class="sidebar-link @(currentController == "BrandOperations" ? "active" : "")"
                            asp-controller="BrandOperations"
                            asp-action="Index">
                             <span>Marka İşlemleri</span>
+                        </a>
+                    }
+
+                    @{
+                        var canManageProducts = isAdmin || User.HasClaim("Permission", "PRODUCTS.MANAGE");
+                    }
+
+                    @if (canManageProducts)
+                    {
+                        <a class="sidebar-link @(currentController == "ProductOperations" ? "active" : "")"
+                           asp-controller="ProductOperations"
+                           asp-action="Index">
+                            <span>Ürün Yönetimi</span>
                         </a>
                     }
                 </nav>

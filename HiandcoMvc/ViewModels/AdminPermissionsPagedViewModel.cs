@@ -11,4 +11,6 @@ public class AdminPermissionsPagedViewModel
     public int TotalPages => TotalCount <= 0 ? 1 : (int)Math.Ceiling((double)TotalCount / PageSize);
     public int StartRow => TotalCount == 0 ? 0 : ((Page - 1) * PageSize) + 1;
     public int EndRow => Math.Min(Page * PageSize, TotalCount);
+
+    public string? CurrentSortOrder { get; set; }
 }
